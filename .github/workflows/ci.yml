@@ -23,10 +23,10 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.0
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5.0.0
         with:
           dotnet-version: '10.0.x'
       - run: dotnet restore CotaFlow.slnx
@@ -52,10 +52,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.0
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5.0.0
         with:
           dotnet-version: '10.0.x'
       - name: Provide the SDK path expected by the tagged smoke script
@@ -78,10 +78,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.0
         with:
           ref: refs/tags/v0.6.0
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5.0.0
         with:
           dotnet-version: '10.0.x'
       - name: Provide the SDK path expected by the tagged smoke script
@@ -110,6 +110,17 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$RELEASE_API_IMAGE"
           docker push "$RELEASE_CATALOG_IMAGE"
+      - name: Verify published image digests in GHCR
+        run: |
+          for image in "$RELEASE_API_IMAGE" "$RELEASE_CATALOG_IMAGE"; do
+            pushed_ref="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            remote_digest="$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ {print $2}')"
+            if [[ ! "$remote_digest" =~ ^sha256:[0-9a-f]{64}$ || "$remote_digest" != "${pushed_ref##*@}" ]]; then
+              echo "::error::GHCR digest mismatch for $image"
+              exit 1
+            fi
+            echo "Verified $image at $remote_digest"
+          done
       - name: Prepare deployment bundle
         run: |
           mkdir release
@@ -119,7 +130,7 @@ jobs:
           api_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$RELEASE_API_IMAGE")"
           catalog_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$RELEASE_CATALOG_IMAGE")"
           printf 'COTAFLOW_API_IMAGE=%s\nCOTAFLOW_CATALOG_IMAGE=%s\n' "$api_digest" "$catalog_digest" > release/images.env
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6.0.0
         with:
           name: cotaflow-v0.6.0-compose
           path: release/
