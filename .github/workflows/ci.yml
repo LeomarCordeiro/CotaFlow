@@ -2,6 +2,7 @@ name: CotaFlow CI/CD
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,8 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -50,6 +53,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -58,7 +63,9 @@ jobs:
         run: ./scripts/test-compose.ps1
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.6.0'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/tags/v0.6.0') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: [test, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -67,18 +74,21 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.6.0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Build release images
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: v0.6.0
         run: |
           registry_path="ghcr.io/${GITHUB_REPOSITORY,,}"
           api_image="$registry_path-api:$RELEASE_TAG"
           catalog_image="$registry_path-catalog:$RELEASE_TAG"
-          docker build --target api --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$api_image" .
-          docker build --target catalog --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$catalog_image" .
+          revision="$(git rev-parse HEAD)"
+          docker build --target api --label "org.opencontainers.image.revision=$revision" --tag "$api_image" .
+          docker build --target catalog --label "org.opencontainers.image.revision=$revision" --tag "$catalog_image" .
           echo "RELEASE_API_IMAGE=$api_image" >> "$GITHUB_ENV"
           echo "RELEASE_CATALOG_IMAGE=$catalog_image" >> "$GITHUB_ENV"
       - name: Validate the images to be published
