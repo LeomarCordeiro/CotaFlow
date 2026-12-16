@@ -1,0 +1,18 @@
+import type { Credentials, Session } from '../session'
+import type { ProposalReader } from './proposal-reader'
+
+export interface ActiveSession {
+  readonly identity: Session
+  readonly proposals: ProposalReader
+}
+
+export interface SessionGateway {
+  login(credentials: Credentials): Promise<ActiveSession>
+}
+
+export class RequestError extends Error {
+  constructor(readonly status: number) {
+    super(`API request failed (HTTP ${status})`)
+    this.name = 'RequestError'
+  }
+}

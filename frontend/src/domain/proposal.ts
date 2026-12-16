@@ -7,5 +7,5 @@ export interface Proposal {
   readonly groupCode: string
   readonly applicantCode: string
   readonly status: ProposalStatus
-  readonly updatedOn: string
+  readonly updatedAt: string
 }

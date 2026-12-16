@@ -1,4 +1,4 @@
-# CotaFlow — v0.7.0
+# CotaFlow — v0.8.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
 
@@ -226,9 +226,9 @@ A v0.5.0 passou na validação local de build, testes, migrações, smokes, benc
 
 ## 11 — Frontend independente
 
-O **CotaFlow Web v0.7.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. A tela inicial exibe propostas fictícias de um adaptador em memória e permite buscar por referência, grupo ou candidato e filtrar por situação. A integração REST autenticada está planejada para a v0.8.0. A API C#/.NET permanece na v0.6.0.
+O **CotaFlow Web v0.8.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. O login usa a API CotaFlow e a listagem consulta o servidor por página, tamanho e situação. A interface mostra as permissões do papel autenticado. As telas de alteração e de auditoria estão planejadas para a v0.9.0. A API C#/.NET permanece na v0.6.0.
 
-Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Na raiz do repositório, execute:
+Inicie a API com o [Compose na porta 15082](docs/DELIVERY.md#executar-no-windows). Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Em outro terminal, a partir da raiz do repositório, execute:
 
 ```powershell
 Set-Location frontend
@@ -238,14 +238,16 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
-O Vite exibe a URL local no terminal. Em Linux ou macOS, use `npm` no lugar de `npm.cmd`. O build gera `frontend/dist/` e pode ser conferido com `npm.cmd run preview`.
+Abra a URL exibida pelo Vite e entre com `operator`, `reviewer` ou `auditor` e a senha configurada para o papel. O Vite encaminha `/api/` para `http://127.0.0.1:15082` durante desenvolvimento e preview. Para outra porta, ajuste `$env:COTAFLOW_API_TARGET` antes de iniciar o servidor. Em Linux ou macOS, use `npm` no lugar de `npm.cmd`.
+
+O token fica em memória. Recarregar a página, sair, expirar o token ou receber 401 numa consulta exige novo login. Um 403 informa a restrição e preserva a sessão. A API continua responsável por verificar o token e autorizar cada ação. O build gera `frontend/dist/`. Para servir esses arquivos fora do Vite, encaminhe `/api/` para a API no mesmo domínio.
 
 | Camada | Responsabilidade |
 |---|---|
 | `domain/` | Tipos das propostas e situações |
-| `application/` | Porta de leitura, ordenação, filtros e contagem da amostra |
-| `infrastructure/` | Adaptador em memória com dados fictícios |
-| `presentation/` | Layout, filtros, tabela e estados de carregamento, erro e lista vazia |
-| `composition/` | Liga o adaptador ao caso de uso e inicializa o React |
+| `application/` | Contratos de sessão e consulta paginada e apresentação de permissões por papel |
+| `infrastructure/` | Adaptador REST para login e listagem com Bearer token |
+| `presentation/` | Login, sessão, filtros, paginação e tratamento de erros |
+| `composition/` | Conecta o adaptador REST à interface e inicializa o React |
 
 O backend continua responsável pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL. Consulte o [roadmap de evolução full stack](docs/ROADMAP.md#evolução-full-stack).

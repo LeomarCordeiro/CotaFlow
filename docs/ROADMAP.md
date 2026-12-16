@@ -17,7 +17,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 0.11.0 | AWS e Terraform em laboratório | infraestrutura reproduzível e demonstração |
 | 1.0.0 | Release full stack documentada | demonstração e instruções para executar o frontend e o backend |
 
-A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 entrega a SPA independente com um adaptador em memória e dados fictícios. A integração REST autenticada está planejada para a v0.8.0.
+A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescenta login, consulta paginada pela API, apresentação de permissões por papel e tratamento de 401/403.
 
 ## Evolução full stack
 

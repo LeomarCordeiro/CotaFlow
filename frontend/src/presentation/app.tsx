@@ -1,7 +1,10 @@
-import { Activity, ClipboardList, LayoutGrid, ListFilter, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { filterProposals } from '../application/proposal-overview'
-import type { ProposalOverview } from '../application/proposal-overview'
+import { Activity, ClipboardList, ListFilter, LogOut } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { ProposalPage, ProposalQuery, ProposalReader } from '../application/ports/proposal-reader'
+import { RequestError } from '../application/ports/session-gateway'
+import type { ActiveSession, SessionGateway } from '../application/ports/session-gateway'
+import { permissionsByRole } from '../application/session'
 import { proposalStatuses } from '../domain/proposal'
 import type { Proposal, ProposalStatus } from '../domain/proposal'
 
@@ -13,143 +16,219 @@ const statusLabels: Record<ProposalStatus, string> = {
 }
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
+const maxPage = 10_000
 
-type OverviewState =
-  | { kind: 'loading' }
-  | { kind: 'loaded'; overview: ProposalOverview }
-  | { kind: 'error' }
+export function App({ gateway }: { gateway: SessionGateway }) {
+  const [session, setSession] = useState<ActiveSession | null>(null)
+  const [notice, setNotice] = useState('')
 
-interface AppProps {
-  loadOverview: () => Promise<ProposalOverview>
-}
-
-export function App({ loadOverview }: AppProps) {
-  const [state, setState] = useState<OverviewState>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const expireSession = useCallback(() => {
+    setSession(null)
+    setNotice('Sua sessão expirou ou ficou inválida. Entre novamente.')
+  }, [])
 
   useEffect(() => {
-    let active = true
-    loadOverview().then(
-      (overview) => { if (active) setState({ kind: 'loaded', overview }) },
-      () => { if (active) setState({ kind: 'error' }) },
-    )
-    return () => { active = false }
-  }, [attempt, loadOverview])
+    if (!session) return
+    const timeout = window.setTimeout(expireSession, Math.max(0, session.identity.expiresAt - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [session, expireSession])
 
-  function retry() {
-    setState({ kind: 'loading' })
-    setAttempt((previous) => previous + 1)
+  if (!session) {
+    return <Login gateway={gateway} notice={notice} onLogin={(active) => {
+      setNotice('')
+      setSession(active)
+    }} />
   }
 
+  const { identity, proposals } = session
   return (
     <div className="app-shell">
       <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
       <aside className="sidebar">
-        <a href="#visao-geral" className="brand">
-          <span className="brand-icon"><Activity aria-hidden="true" size={22} /></span>
-          <span>CotaFlow</span>
-        </a>
+        <Brand />
         <nav aria-label="Navegação principal">
-          <a className="nav-overview" href="#visao-geral"><LayoutGrid aria-hidden="true" size={18} /> Visão geral</a>
-          {state.kind === 'loaded' && (
-            <a className="nav-proposals" href="#propostas"><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
-          )}
+          <a className="nav-proposals" aria-current="page" href="#propostas"><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
         </nav>
-        <span className="sidebar-version">CotaFlow Web · v0.7.0</span>
+        <span className="sidebar-version">CotaFlow Web · v0.8.0</span>
       </aside>
       <div className="workspace">
         <header className="workspace-bar">
           <span>Área de propostas</span>
-          <span className="demo-badge">Dados fictícios</span>
+          <div className="session-controls">
+            <span className="identity">{identity.subject} <span className="role-badge">{identity.role}</span></span>
+            <button type="button" onClick={() => setSession(null)}>
+              <LogOut aria-hidden="true" size={16} /> Sair
+            </button>
+          </div>
         </header>
         <main id="conteudo" className="main-content" tabIndex={-1}>
-          <div className="page-heading" id="visao-geral">
-            <h1>Visão geral</h1>
-            <p>Explore os estados do fluxo de propostas de consórcio.</p>
+          <div className="page-heading">
+            <h1>Propostas</h1>
+            <p>Consulte as propostas de consórcio por situação.</p>
           </div>
-          {state.kind === 'loading' && <p className="feedback" role="status">Carregando propostas…</p>}
-          {state.kind === 'error' && (
-            <div className="feedback">
-              <p role="alert">Não foi possível carregar as propostas.</p>
-              <button type="button" onClick={retry}>Tentar novamente</button>
-            </div>
-          )}
-          {state.kind === 'loaded' && <Overview overview={state.overview} />}
+          <section aria-labelledby="permissions-title" className="permissions-panel">
+            <h2 id="permissions-title">Permissões na API</h2>
+            <ul>{permissionsByRole[identity.role].map((permission) => <li key={permission}>{permission}</li>)}</ul>
+          </section>
+          <ProposalList reader={proposals} onUnauthorized={expireSession} />
         </main>
       </div>
     </div>
   )
 }
 
-function Overview({ overview }: { overview: ProposalOverview }) {
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<ProposalStatus | 'all'>('all')
-  const visibleProposals = filterProposals(overview.proposals, query, status)
+function Brand() {
+  return (
+    <div className="brand">
+      <span className="brand-icon"><Activity aria-hidden="true" size={22} /></span>
+      <span>CotaFlow</span>
+    </div>
+  )
+}
 
-  function clearFilters() {
-    setQuery('')
-    setStatus('all')
+function Login({ gateway, notice, onLogin }: {
+  gateway: SessionGateway
+  notice: string
+  onLogin: (session: ActiveSession) => void
+}) {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending || !username.trim() || !password) return
+    setPending(true)
+    setError('')
+    try {
+      onLogin(await gateway.login({ username: username.trim(), password }))
+    } catch (failure) {
+      const status = failure instanceof RequestError ? failure.status : null
+      if (status === 401) setError('Usuário ou senha inválidos.')
+      else if (status === 403) setError('Esta conta não tem permissão para entrar.')
+      else if (status === 429) setError('Muitas tentativas de login. Aguarde um minuto e tente novamente.')
+      else setError('Não foi possível entrar. Confira se a API está em execução.')
+    } finally {
+      setPassword('')
+      setPending(false)
+    }
   }
 
   return (
-    <>
-      <dl className="summary" aria-label="Resumo das propostas de demonstração">
-        <div className="summary-card summary-total">
-          <dt><span className="summary-icon"><ClipboardList aria-hidden="true" size={17} /></span> Total de propostas</dt>
-          <dd>{overview.proposals.length}</dd>
+    <main className="login-page">
+      <div className="login-panel">
+        <Brand />
+        <header>
+          <h1>Entrar no CotaFlow</h1>
+          <p>Use sua conta de laboratório para consultar propostas.</p>
+        </header>
+        {(error || notice) && <p className="error-message" role="alert">{error || notice}</p>}
+        <form onSubmit={submit}>
+          <fieldset disabled={pending}>
+            <label>Usuário
+              <input name="username" autoComplete="username" value={username} maxLength={64} required
+                onChange={(event) => setUsername(event.target.value)} />
+            </label>
+            <label>Senha
+              <input name="password" type="password" autoComplete="current-password" value={password} maxLength={256} required
+                onChange={(event) => setPassword(event.target.value)} />
+            </label>
+            <button type="submit">{pending ? 'Entrando…' : 'Entrar'}</button>
+          </fieldset>
+        </form>
+      </div>
+    </main>
+  )
+}
+
+type ListResult =
+  | { query: ProposalQuery; attempt: number; page: ProposalPage }
+  | { query: ProposalQuery; attempt: number; message: string }
+
+function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUnauthorized: () => void }) {
+  const [query, setQuery] = useState<ProposalQuery>({ page: 1, size: 10 })
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<ListResult | null>(null)
+  const current = result?.query === query && result.attempt === attempt ? result : null
+  const page = current && 'page' in current ? current.page : null
+  const lastPage = page ? Math.min(maxPage, Math.max(1, Math.ceil(page.total / page.size))) : null
+
+  useEffect(() => {
+    const controller = new AbortController()
+    reader.list(query, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setResult({ query, attempt, page: data })
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        if (error instanceof RequestError && error.status === 401) {
+          onUnauthorized()
+          return
+        }
+        const message = error instanceof RequestError && error.status === 403
+          ? 'Sua conta não tem permissão para consultar estas propostas.'
+          : 'Não foi possível carregar as propostas.'
+        setResult({ query, attempt, message })
+      },
+    )
+    return () => controller.abort()
+  }, [reader, query, attempt, onUnauthorized])
+
+  return (
+    <section id="propostas" className="proposal-panel" aria-labelledby="proposals-title">
+      <div className="panel-heading">
+        <div className="panel-icon"><ClipboardList aria-hidden="true" size={20} /></div>
+        <div><h2 id="proposals-title">Lista de propostas</h2><p>Registros do ambiente conectado à API.</p></div>
+      </div>
+      <div className="filters">
+        <label className="filter-field">
+          <span>Situação</span>
+          <span className="filter-input">
+            <ListFilter aria-hidden="true" size={17} />
+            <select value={query.status ?? ''} onChange={(event) => setQuery({
+              ...query,
+              status: (event.target.value || undefined) as ProposalStatus | undefined,
+              page: 1,
+            })}>
+              <option value="">Todas as situações</option>
+              {proposalStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+            </select>
+          </span>
+        </label>
+        <label className="filter-field">
+          <span>Por página</span>
+          <span className="filter-input">
+            <select value={query.size} onChange={(event) => setQuery({ ...query, size: Number(event.target.value), page: 1 })}>
+              {[5, 10, 20, 50].map((size) => <option key={size}>{size}</option>)}
+            </select>
+          </span>
+        </label>
+      </div>
+      {!current && <p className="list-feedback" role="status">Carregando propostas…</p>}
+      {current && 'message' in current && (
+        <div className="list-feedback">
+          <p className="error-message" role="alert">{current.message}</p>
+          <button type="button" onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</button>
         </div>
-        {proposalStatuses.map((item) => (
-          <div className="summary-card" key={item}>
-            <dt><span className={`status-dot ${item.toLowerCase()}`} />{statusLabels[item]}</dt>
-            <dd>{overview.counts[item]}</dd>
-          </div>
-        ))}
-      </dl>
-      <section id="propostas" className="proposal-panel" aria-labelledby="proposals-title">
-        <div className="panel-heading">
-          <div className="panel-icon"><ClipboardList aria-hidden="true" size={20} /></div>
-          <div>
-            <h2 id="proposals-title">Propostas de demonstração</h2>
-            <p>Pesquise por referência, grupo ou código do candidato.</p>
-          </div>
-        </div>
-        <div className="filters">
-          <label className="filter-field">
-            <span>Busca</span>
-            <span className="filter-input">
-              <Search aria-hidden="true" size={17} />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. CF-1008" />
-            </span>
-          </label>
-          <label className="filter-field">
-            <span>Situação</span>
-            <span className="filter-input">
-              <ListFilter aria-hidden="true" size={17} />
-              <select value={status} onChange={(event) => setStatus(event.target.value as ProposalStatus | 'all')}>
-                <option value="all">Todas as situações</option>
-                {proposalStatuses.map((item) => <option key={item} value={item}>{statusLabels[item]}</option>)}
-              </select>
-            </span>
-          </label>
-          {(query !== '' || status !== 'all') && <button type="button" className="clear-button" onClick={clearFilters}>Limpar filtros</button>}
-        </div>
-        {visibleProposals.length > 0 ? (
-          <>
-            <p className="scroll-hint">Role a tabela para ver as demais colunas.</p>
-            <ProposalTable proposals={visibleProposals} />
-          </>
-        ) : (
-          <div className="empty-state">
-            <Search aria-hidden="true" size={23} />
-            <h3>Nenhuma proposta encontrada</h3>
-            <p>{overview.proposals.length ? 'Altere a busca ou a situação selecionada.' : 'A lista de demonstração está vazia.'}</p>
-          </div>
-        )}
-        <p className="result-count" role="status">
-          {visibleProposals.length} de {overview.proposals.length} propostas
+      )}
+      {page && (page.items.length > 0 ? (
+        <>
+          <p className="scroll-hint">Role a tabela para ver as demais colunas.</p>
+          <ProposalTable proposals={page.items} />
+        </>
+      ) : <p className="list-feedback">Nenhuma proposta nesta página.</p>)}
+      <div className="pagination">
+        <p role="status">
+          Página {query.page}{lastPage !== null ? ` de ${lastPage} · ${page?.total} propostas` : ''}
         </p>
-      </section>
-    </>
+        <div>
+          <button type="button" disabled={query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>
+          <button type="button" disabled={lastPage === null || query.page >= lastPage}
+            onClick={() => setQuery({ ...query, page: query.page + 1 })}>Próxima</button>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -157,7 +236,7 @@ function ProposalTable({ proposals }: { proposals: readonly Proposal[] }) {
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabela de propostas">
       <table>
-        <caption className="sr-only">Propostas da demonstração que correspondem aos filtros</caption>
+        <caption className="sr-only">Propostas da página atual</caption>
         <thead>
           <tr>
             <th scope="col">Referência</th>
@@ -170,11 +249,11 @@ function ProposalTable({ proposals }: { proposals: readonly Proposal[] }) {
         <tbody>
           {proposals.map((proposal) => (
             <tr key={proposal.id}>
-              <th scope="row">{proposal.id}</th>
+              <th scope="row" className="proposal-id">{proposal.id}</th>
               <td><span className={`status-pill ${proposal.status.toLowerCase()}`}><span className="status-dot" />{statusLabels[proposal.status]}</span></td>
               <td>{proposal.groupCode}</td>
               <td>{proposal.applicantCode}</td>
-              <td><time dateTime={proposal.updatedOn}>{dateFormat.format(new Date(proposal.updatedOn))}</time></td>
+              <td><time dateTime={proposal.updatedAt}>{dateFormat.format(new Date(proposal.updatedAt))}</time></td>
             </tr>
           ))}
         </tbody>

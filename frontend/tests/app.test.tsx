@@ -1,56 +1,106 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadProposalOverview } from '../src/application/proposal-overview'
-import { demoProposalReader } from '../src/infrastructure/memory/demo-proposal-reader'
 import { App } from '../src/presentation/app'
-
-const loadDemo = () => loadProposalOverview(demoProposalReader)
+import { createCotaFlowApi } from '../src/infrastructure/http/cotaflow-api'
+import type { Role } from '../src/application/session'
 
 afterEach(cleanup)
 
-describe('frontend CotaFlow', () => {
-  it('identifica os dados fictícios e carrega a lista do adaptador', async () => {
-    render(<App loadOverview={loadDemo} />)
+function loginResponse(role: Role) {
+  const claims = btoa(JSON.stringify({ sub: role.toLowerCase(), role, exp: Math.floor(Date.now() / 1000) + 900 }))
+    .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+  return Response.json({ accessToken: `header.${claims}.signature`, tokenType: 'Bearer', expiresIn: 900 })
+}
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando propostas')
-    expect(screen.getByText('Dados fictícios')).toBeVisible()
-    const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(9)
-    expect(within(table).getByRole('rowheader', { name: 'CF-1008' })).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('8 de 8 propostas')
+function pageResponse(page = 1, size = 10, total = 12) {
+  return Response.json({
+    page, size, total,
+    items: [{
+      id: `CF-${page}`, groupCode: 'GRP-ALFA', applicantCode: 'CAND-1',
+      status: 'Draft', updatedAt: '2026-12-16T00:00:00Z',
+    }],
   })
+}
 
-  it('filtra os registros, mostra a lista vazia e limpa os filtros', async () => {
-    const user = userEvent.setup()
-    render(<App loadOverview={loadDemo} />)
-    await screen.findByRole('table')
+async function signIn(fetchRequest: typeof fetch, username = 'operator') {
+  const user = userEvent.setup()
+  render(<App gateway={createCotaFlowApi(fetchRequest)} />)
+  await user.type(screen.getByLabelText('Usuário'), username)
+  await user.type(screen.getByLabelText('Senha'), 'test-fixture')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+  return user
+}
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), 'Approved')
-    expect(screen.getByRole('status')).toHaveTextContent('3 de 8 propostas')
-    const search = screen.getByRole('searchbox', { name: 'Busca' })
-    await user.type(search, 'cand-007')
-    expect(screen.getByRole('status')).toHaveTextContent('1 de 8 propostas')
-    expect(screen.getByRole('rowheader', { name: 'CF-1007' })).toBeVisible()
-    await user.clear(search)
-    await user.type(search, 'sem resultados')
-    expect(screen.getByRole('heading', { name: 'Nenhuma proposta encontrada' })).toBeVisible()
+describe('sessão e integração REST', () => {
+  it('faz login, carrega a lista autenticada e envia parâmetros de paginação e filtro', async () => {
+    const mockFetch = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async () => loginResponse('Operator'))
+      .mockImplementationOnce(async () => pageResponse())
+      .mockImplementationOnce(async () => pageResponse(2))
+      .mockImplementationOnce(async () => pageResponse(1, 10, 1))
+      .mockImplementationOnce(async () => pageResponse(1, 5, 1))
+    const user = await signIn(mockFetch)
+    expect(await screen.findByRole('rowheader', { name: 'CF-1' })).toBeVisible()
+    expect(mockFetch).toHaveBeenNthCalledWith(1, '/api/v1/auth/login', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ username: 'operator', password: 'test-fixture' }),
+    }))
+    expect(mockFetch).toHaveBeenNthCalledWith(2, '/api/v1/proposals?page=1&size=10', expect.objectContaining({
+      headers: { Authorization: expect.stringMatching(/^Bearer /) },
+    }))
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: 'Próxima' }))
+    expect(await screen.findByRole('rowheader', { name: 'CF-2' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Situação'), 'Draft')
+    expect(await screen.findByRole('rowheader', { name: 'CF-1' })).toBeVisible()
+    expect(mockFetch.mock.calls[3]?.[0]).toBe('/api/v1/proposals?page=1&size=10&status=Draft')
+    await user.selectOptions(screen.getByLabelText('Por página'), '5')
+    expect(await screen.findByRole('rowheader', { name: 'CF-1' })).toBeVisible()
+    expect(mockFetch.mock.calls[4]?.[0]).toBe('/api/v1/proposals?page=1&size=5&status=Draft')
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('heading', { name: 'Entrar no CotaFlow' })).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-    expect(screen.getByRole('status')).toHaveTextContent('8 de 8 propostas')
   })
 
-  it('permite tentar novamente após falha do adaptador', async () => {
-    const user = userEvent.setup()
-    const read = vi.fn(loadDemo).mockRejectedValueOnce(new Error('Falha simulada'))
-    render(<App loadOverview={read} />)
+  it.each([
+    ['Operator', 'Criar e enviar propostas para análise'],
+    ['Reviewer', 'Aprovar e rejeitar propostas'],
+    ['Auditor', 'Consultar a trilha de auditoria'],
+  ] as const)('apresenta apenas as permissões de %s', async (role, permission) => {
+    const mockFetch = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async () => loginResponse(role))
+      .mockImplementationOnce(async () => pageResponse())
+    await signIn(mockFetch, role.toLowerCase())
+    const permissions = await screen.findByRole('region', { name: 'Permissões na API' })
+    expect(permissions).toHaveTextContent(permission)
+    expect(permissions.querySelectorAll('li')).toHaveLength(2)
+  })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar as propostas')
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    expect(await screen.findByRole('table')).toBeVisible()
-    expect(read).toHaveBeenCalledTimes(2)
+  it('mantém o formulário disponível após credenciais recusadas', async () => {
+    await signIn(vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 401 })))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
+    expect(screen.getByLabelText('Senha')).toHaveValue('')
+  })
+
+  it.each([401, 403])('trata HTTP %s em uma consulta autenticada', async (status) => {
+    const mockFetch = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async () => loginResponse('Operator'))
+      .mockImplementationOnce(async () => new Response(null, { status }))
+    await signIn(mockFetch)
+    const alert = await screen.findByRole('alert')
+    if (status === 401) {
+      expect(alert).toHaveTextContent('Sua sessão expirou')
+      expect(screen.getByRole('heading', { name: 'Entrar no CotaFlow' })).toBeVisible()
+    } else {
+      expect(alert).toHaveTextContent('não tem permissão')
+      expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible()
+    }
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

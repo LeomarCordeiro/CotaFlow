@@ -1,5 +1,18 @@
-import type { Proposal } from '../../domain/proposal'
+import type { Proposal, ProposalStatus } from '../../domain/proposal'
+
+export interface ProposalQuery {
+  page: number
+  size: number
+  status?: ProposalStatus
+}
+
+export interface ProposalPage {
+  readonly items: readonly Proposal[]
+  readonly page: number
+  readonly size: number
+  readonly total: number
+}
 
 export interface ProposalReader {
-  list(): Promise<readonly Proposal[]>
+  list(query: ProposalQuery, signal: AbortSignal): Promise<ProposalPage>
 }

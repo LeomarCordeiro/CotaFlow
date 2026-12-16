@@ -1,12 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loadProposalOverview } from '../application/proposal-overview'
-import { demoProposalReader } from '../infrastructure/memory/demo-proposal-reader'
+import { createCotaFlowApi } from '../infrastructure/http/cotaflow-api'
 import { App } from '../presentation/app'
 import '../presentation/styles.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App loadOverview={() => loadProposalOverview(demoProposalReader)} />
+    <App gateway={createCotaFlowApi()} />
   </StrictMode>,
 )

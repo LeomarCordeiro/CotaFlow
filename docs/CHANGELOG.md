@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- Login na API com sessão em memória, encerramento por expiração ou 401 e mensagem de acesso negado para 403.
+- Listagem REST paginada, filtro por situação e seleção do tamanho da página.
+- Exibição das permissões de Operator, Reviewer e Auditor a partir da sessão autenticada.
+- Proxy local do Vite para `/api/` e testes de login, paginação, papéis e erros HTTP.
+- Validação local no Windows com build de produção, sete testes automatizados e smoke no Edge com a API real em memória. O smoke confirmou login nos três papéis, paginação, filtro por situação, encerramento da sessão após 401 e resposta 403 da API ao negar auditoria a um Operator.
+
 ## 0.7.0
 
 - SPA independente em `frontend/`, com React, Vite e TypeScript e scripts próprios de build e teste.

@@ -3,6 +3,11 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      '/api/': process.env.COTAFLOW_API_TARGET ?? 'http://127.0.0.1:15082',
+    },
+  },
   test: {
     pool: 'threads',
   },
