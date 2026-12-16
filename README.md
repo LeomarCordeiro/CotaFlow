@@ -1,4 +1,4 @@
-# CotaFlow API — v0.6.0
+# CotaFlow — v0.7.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
 
@@ -224,8 +224,28 @@ Leia docs/ESTUDO-05.md, docs/OBSERVABILITY.md e docs/PERFORMANCE-LAB.md, além d
 
 A v0.5.0 passou na validação local de build, testes, migrações, smokes, benchmarks PostgreSQL e recebimento OTLP/gRPC pelo Collector.
 
-## 11 — Frontend planejado
+## 11 — Frontend independente
 
-A partir da **v0.7.0**, o CotaFlow terá uma SPA independente em `frontend/`, no mesmo repositório, com **React, Vite e TypeScript**. A aplicação web terá build e testes próprios e consumirá a API REST. O backend C#/.NET em `src/` mantém a arquitetura hexagonal e responde pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL.
+O **CotaFlow Web v0.7.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. A tela inicial exibe propostas fictícias de um adaptador em memória e permite buscar por referência, grupo ou candidato e filtrar por situação. A integração REST autenticada está planejada para a v0.8.0. A API C#/.NET permanece na v0.6.0.
 
-A v0.7.0 prevê a estrutura do frontend e a separação entre interface, casos de uso e adaptadores HTTP. A integração autenticada e as telas serão entregues nas etapas seguintes do [roadmap](docs/ROADMAP.md#evolução-full-stack).
+Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Na raiz do repositório, execute:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+npm.cmd run dev
+```
+
+O Vite exibe a URL local no terminal. Em Linux ou macOS, use `npm` no lugar de `npm.cmd`. O build gera `frontend/dist/` e pode ser conferido com `npm.cmd run preview`.
+
+| Camada | Responsabilidade |
+|---|---|
+| `domain/` | Tipos das propostas e situações |
+| `application/` | Porta de leitura, ordenação, filtros e contagem da amostra |
+| `infrastructure/` | Adaptador em memória com dados fictícios |
+| `presentation/` | Layout, filtros, tabela e estados de carregamento, erro e lista vazia |
+| `composition/` | Liga o adaptador ao caso de uso e inicializa o React |
+
+O backend continua responsável pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL. Consulte o [roadmap de evolução full stack](docs/ROADMAP.md#evolução-full-stack).

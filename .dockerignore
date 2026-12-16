@@ -1,5 +1,6 @@
 .tools/
 .local/
+frontend/
 .env
 .env.*
 *.secrets.json

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- SPA independente em `frontend/`, com React, Vite e TypeScript e scripts próprios de build e teste.
+- Interface de demonstração com propostas fictícias, busca, filtro por situação e tratamento de carregamento, erro e lista vazia.
+- Casos de uso e porta de leitura separados da interface e do adaptador em memória. Integração REST autenticada planejada para a v0.8.0.
+
 ## 0.6.0
 
 - Imagens separadas da API e do catálogo com Dockerfile multiestágio e execução sem root.
