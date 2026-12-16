@@ -6,6 +6,9 @@
 - Docker Compose com volume PostgreSQL dedicado, migrações antes da inicialização da API e verificações de saúde.
 - Smoke automatizado do Compose com autenticação, idempotência, auditoria e persistência após recriar os containers.
 - GitHub Actions com validação do Compose e entrega das imagens no GHCR por tag, acompanhadas de um pacote de implantação.
+- Validação local com build Release sem erros ou avisos, 33 testes aprovados e smoke do Compose aprovado. A proposta persistiu após recriar os containers e reaplicar as migrações.
+- Migração das actions de checkout, configuração do SDK .NET e upload de artefatos para Node.js 24. Os jobs `test`, `compose` e `publish` passaram sem avisos de depreciação do Node.js 20. [Execução 49876472813](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813)
+- Imagens `ghcr.io/leomarcordeiro/cotaflow-api:v0.6.0` e `ghcr.io/leomarcordeiro/cotaflow-catalog:v0.6.0` construídas a partir do commit `62bcc64` da tag Git original. A verificação no GHCR confirmou os dois digests registrados no [README](../README.md#validação-da-v060) e no [pacote de implantação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813/artifacts/17036351815).
 
 ## 0.5.0
 

@@ -8,6 +8,19 @@ Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórc
 - GitHub Actions executa build, testes .NET, testes PostgreSQL e smoke do Compose. A tag `v0.6.0` aciona a publicação das imagens verificadas no GHCR e gera um pacote Compose para implantação controlada.
 - Consulte o [guia de execução e entrega](docs/DELIVERY.md) para configurar o ambiente, executar o smoke e usar as imagens publicadas.
 
+### Validação da v0.6.0
+
+O build Release local passou sem erros ou avisos, com 29 testes da solução e quatro testes com PostgreSQL real aprovados. No Docker Desktop, o smoke confirmou a autenticação, a idempotência, a auditoria e a recuperação da proposta aprovada após recriar os containers e reaplicar as migrações.
+
+Na [execução 49876472813 do GitHub Actions](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813), os jobs `test`, `compose` e `publish` concluíram com sucesso. O workflow na `main` passou a usar Node.js 24 com `actions/checkout@v6.0.0`, `actions/setup-dotnet@v5.0.0` e `actions/upload-artifact@v6.0.0`. A execução registrou zero avisos de depreciação do Node.js 20. A tag Git `v0.6.0` aponta para o commit original `62bcc64`, usado para construir as imagens.
+
+O job de publicação consultou diretamente o GHCR após o push e confirmou que os digests das imagens coincidem com os do [pacote Compose de implantação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813/artifacts/17036351815).
+
+| Imagem publicada | Digest verificado no GHCR |
+|---|---|
+| `ghcr.io/leomarcordeiro/cotaflow-api:v0.6.0` | `sha256:41f4ebacf5afd9d298250408e139bfa6087e97a4256394657244566571eefecb` |
+| `ghcr.io/leomarcordeiro/cotaflow-catalog:v0.6.0` | `sha256:b444ceb0e875d5b3d2fbfe888676a80918bc743c3c7eae0c5871437775bf6f3e` |
+
 ## Novidades da v0.5
 
 - Logs JSON estruturados e X-Trace-Id correlacionado aos erros e traces.
