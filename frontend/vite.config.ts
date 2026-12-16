@@ -10,5 +10,6 @@ export default defineConfig({
   },
   test: {
     pool: 'threads',
+    include: ['tests/**/*.test.{ts,tsx}'],
   },
 })

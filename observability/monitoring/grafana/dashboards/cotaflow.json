@@ -1,0 +1,199 @@
+{
+  "uid": "cotaflow-operacional",
+  "title": "CotaFlow · Operação",
+  "description": "Métricas da API e do catálogo recebidas via OpenTelemetry.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "tags": [
+    "cotaflow"
+  ],
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requisições por segundo",
+      "description": "Tráfego recebido por serviço. Sem série antes de receber os primeiros dados.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (rate(cotaflow_http_requests_total{job=~\"cotaflow-api|cotaflow-group-catalog\"}[2m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latência HTTP p95",
+      "description": "Percentil 95 estimado a partir dos histogramas enviados pelos serviços.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(cotaflow_http_duration_milliseconds_bucket{job=~\"cotaflow-api|cotaflow-group-catalog\"}[5m])))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Respostas 4xx e 5xx da API",
+      "description": "Quantidade estimada de respostas por código em janelas de cinco minutos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_response_status_code) (increase(cotaflow_http_requests_total{job=\"cotaflow-api\",http_response_status_code=~\"4..|5..\"}[5m]))",
+          "legendFormat": "HTTP {{http_response_status_code}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Chamadas ao catálogo por resultado",
+      "description": "Resultados das consultas de grupo feitas pela API.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (increase(cotaflow_catalog_calls_total{job=\"cotaflow-api\"}[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Retentativas do catálogo",
+      "description": "Retentativas que ocorreram nos últimos cinco minutos, agrupadas pelo motivo.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (increase(cotaflow_catalog_retries_total{job=\"cotaflow-api\"}[5m]))",
+          "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Coleta do Prometheus",
+      "description": "Indica se o Prometheus alcança o endpoint de métricas do Collector. A saúde da API é verificada em /health/ready.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cotaflow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bool_up_down",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"cotaflow-otel\"}",
+          "legendFormat": "Collector"
+        }
+      ]
+    }
+  ]
+}

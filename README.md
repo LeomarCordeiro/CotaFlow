@@ -1,6 +1,12 @@
-# CotaFlow — v0.9.0
+# CotaFlow — v0.10.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v0.10
+
+- Suíte Playwright com login e fluxo real de Operator, Reviewer e Auditor, incluindo negativas de acesso e timeout do catálogo.
+- Monitoramento local com OpenTelemetry Collector, Prometheus, Tempo e um painel Grafana para tráfego, latência, erros e retentativas.
+- O [guia de testes e monitoramento](docs/MONITORING.md) descreve como executar a suíte e consultar métricas e traces.
 
 ## Novidades da v0.6
 
@@ -226,7 +232,7 @@ A v0.5.0 passou na validação local de build, testes, migrações, smokes, benc
 
 ## 11 — Frontend independente
 
-O **CotaFlow Web v0.9.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. A API C#/.NET usada pela interface é a v0.6.0.
+O **CotaFlow Web v0.10.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. A API C#/.NET usada pela interface é a v0.6.0.
 
 Inicie a API com o [Compose na porta 15082](docs/DELIVERY.md#executar-no-windows). Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Em outro terminal, a partir da raiz do repositório, execute:
 

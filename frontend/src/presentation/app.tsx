@@ -60,7 +60,7 @@ function Workspace({ session, onSignOut, onUnauthorized }: {
           <a className="nav-proposals" aria-current={view.kind === 'list' ? 'page' : undefined}
             href="#propostas" onClick={showList}><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
         </nav>
-        <span className="sidebar-version">CotaFlow Web · v0.9.0</span>
+        <span className="sidebar-version">CotaFlow Web · v0.10.0</span>
       </aside>
       <div className="workspace">
         <header className="workspace-bar">

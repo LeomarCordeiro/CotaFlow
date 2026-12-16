@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- Playwright testa os fluxos de Operator, Reviewer e Auditor pela interface e pela API real, incluindo rejeição com motivo, auditoria, HTTP 403 e timeout correlacionado pelo Trace ID.
+- Stack local para métricas e traces com OpenTelemetry Collector, Prometheus, Tempo e Grafana. O painel exibe tráfego, p95, erros HTTP, resultados e retentativas do catálogo e saúde da coleta.
+- Validação local no Windows com build de produção, 12 testes do frontend e quatro testes Playwright no Edge. O Prometheus recebeu as respostas 403 e 504, e o Tempo registrou 13 spans da API e do catálogo em um único trace de timeout.
+
 ## 0.9.0
 
 - Gestão de propostas com cadastro e envio para análise por Operator e aprovação ou rejeição com motivo por Reviewer.
