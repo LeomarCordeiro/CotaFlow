@@ -3,6 +3,7 @@ import { RequestError } from '../../application/ports/session-gateway'
 import type { SessionGateway } from '../../application/ports/session-gateway'
 import { roles } from '../../application/session'
 import type { Session } from '../../application/session'
+import type { AuditEvent, Proposal } from '../../domain/proposal'
 
 function readIdentity(token: string): Session {
   const encoded = token.split('.')[1]
@@ -39,6 +40,7 @@ export function createCotaFlowApi(fetchRequest: typeof fetch = fetch): SessionGa
         body: JSON.stringify(credentials),
       })
       const identity = readIdentity(accessToken)
+      const auth = { Authorization: `Bearer ${accessToken}` }
       return {
         identity,
         proposals: {
@@ -46,8 +48,29 @@ export function createCotaFlowApi(fetchRequest: typeof fetch = fetch): SessionGa
             const params = new URLSearchParams({ page: String(page), size: String(size) })
             if (status) params.set('status', status)
             return request<ProposalPage>(`proposals?${params}`, {
-              headers: { Authorization: `Bearer ${accessToken}` },
+              headers: auth,
               signal,
+            })
+          },
+          get(id, signal) {
+            return request<Proposal>(`proposals/${encodeURIComponent(id)}`, { headers: auth, signal })
+          },
+          audit(id, signal) {
+            return request<readonly AuditEvent[]>(`proposals/${encodeURIComponent(id)}/audit`, { headers: auth, signal })
+          },
+          execute(command, key) {
+            const path = command.kind === 'create'
+              ? 'proposals'
+              : `proposals/${encodeURIComponent(command.id)}/${command.kind}`
+            const body = command.kind === 'create'
+              ? { groupCode: command.groupCode, applicantCode: command.applicantCode }
+              : command.kind === 'reject' ? { reason: command.reason } : undefined
+
+            return request<Proposal>(path, {
+              method: 'POST',
+              headers: { ...auth, 'Idempotency-Key': key, ...(body && { 'Content-Type': 'application/json' }) },
+              body: body && JSON.stringify(body),
+              signal: AbortSignal.timeout(15_000),
             })
           },
         },

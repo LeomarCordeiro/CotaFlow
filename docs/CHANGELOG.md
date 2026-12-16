@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Gestão de propostas com cadastro e envio para análise por Operator e aprovação ou rejeição com motivo por Reviewer.
+- Detalhes da proposta e trilha de auditoria para Auditor, com autor, papel, mudança de situação, data e versão.
+- Integração REST com confirmação de ação, tratamento de erros e reutilização da chave de idempotência em tentativas sem resultado confirmado.
+- Validação local no Windows com build de produção e 12 testes automatizados. O smoke no Edge com a API real em memória confirmou cadastro, envio, aprovação, rejeição com motivo e consulta de três eventos pelo Auditor.
+
 ## 0.8.0
 
 - Login na API com sessão em memória, encerramento por expiração ou 401 e mensagem de acesso negado para 403.

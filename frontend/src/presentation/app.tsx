@@ -1,21 +1,15 @@
-import { Activity, ClipboardList, ListFilter, LogOut } from 'lucide-react'
+import { Activity, ArrowLeft, ClipboardList, ListFilter, LogOut, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ProposalPage, ProposalQuery, ProposalReader } from '../application/ports/proposal-reader'
+import type { ProposalPage, ProposalQuery, ProposalRepository } from '../application/ports/proposal-reader'
 import { RequestError } from '../application/ports/session-gateway'
 import type { ActiveSession, SessionGateway } from '../application/ports/session-gateway'
 import { permissionsByRole } from '../application/session'
 import { proposalStatuses } from '../domain/proposal'
 import type { Proposal, ProposalStatus } from '../domain/proposal'
-
-const statusLabels: Record<ProposalStatus, string> = {
-  Draft: 'Rascunho',
-  Submitted: 'Em análise',
-  Approved: 'Aprovada',
-  Rejected: 'Rejeitada',
-}
-
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
+import { ProposalCommandForm } from './proposal-command'
+import { ProposalDetails } from './proposal-details'
+import { dateFormat, statusLabels } from './proposal-format'
 const maxPage = 10_000
 
 export function App({ gateway }: { gateway: SessionGateway }) {
@@ -40,37 +34,79 @@ export function App({ gateway }: { gateway: SessionGateway }) {
     }} />
   }
 
+  return <Workspace session={session} onSignOut={() => setSession(null)} onUnauthorized={expireSession} />
+}
+
+type ProposalView = { kind: 'list' } | { kind: 'create' } | { kind: 'detail'; id: string }
+
+function Workspace({ session, onSignOut, onUnauthorized }: {
+  session: ActiveSession
+  onSignOut: () => void
+  onUnauthorized: () => void
+}) {
   const { identity, proposals } = session
+  const [view, setView] = useState<ProposalView>({ kind: 'list' })
+  const [revision, setRevision] = useState(0)
+  const refreshList = () => setRevision((value) => value + 1)
+  const showList = () => setView({ kind: 'list' })
+  const showDetail = (id: string) => setView({ kind: 'detail', id })
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Navegação principal">
-          <a className="nav-proposals" aria-current="page" href="#propostas"><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
+          <a className="nav-proposals" aria-current={view.kind === 'list' ? 'page' : undefined}
+            href="#propostas" onClick={showList}><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
         </nav>
-        <span className="sidebar-version">CotaFlow Web · v0.8.0</span>
+        <span className="sidebar-version">CotaFlow Web · v0.9.0</span>
       </aside>
       <div className="workspace">
         <header className="workspace-bar">
           <span>Área de propostas</span>
           <div className="session-controls">
             <span className="identity">{identity.subject} <span className="role-badge">{identity.role}</span></span>
-            <button type="button" onClick={() => setSession(null)}>
+            <button type="button" onClick={onSignOut}>
               <LogOut aria-hidden="true" size={16} /> Sair
             </button>
           </div>
         </header>
         <main id="conteudo" className="main-content" tabIndex={-1}>
-          <div className="page-heading">
-            <h1>Propostas</h1>
-            <p>Consulte as propostas de consórcio por situação.</p>
+          <div className="page-heading heading-actions">
+            <div>
+              {view.kind !== 'list' && (
+                <button type="button" className="back-button" onClick={showList}>
+                  <ArrowLeft aria-hidden="true" size={16} /> Voltar à lista
+                </button>
+              )}
+              <h1>{view.kind === 'list' ? 'Propostas' : view.kind === 'create' ? 'Nova proposta' : 'Detalhes da proposta'}</h1>
+              {view.kind === 'list' && <p>Consulte as propostas de consórcio por situação.</p>}
+            </div>
+            {view.kind === 'list' && identity.role === 'Operator' && (
+              <button type="button" className="primary-button" onClick={() => setView({ kind: 'create' })}>
+                <Plus aria-hidden="true" size={17} /> Nova proposta
+              </button>
+            )}
           </div>
-          <section aria-labelledby="permissions-title" className="permissions-panel">
-            <h2 id="permissions-title">Permissões na API</h2>
-            <ul>{permissionsByRole[identity.role].map((permission) => <li key={permission}>{permission}</li>)}</ul>
-          </section>
-          <ProposalList reader={proposals} onUnauthorized={expireSession} />
+          <div hidden={view.kind !== 'list'}>
+            <section aria-labelledby="permissions-title" className="permissions-panel">
+              <h2 id="permissions-title">Permissões na API</h2>
+              <ul>{permissionsByRole[identity.role].map((permission) => <li key={permission}>{permission}</li>)}</ul>
+            </section>
+            <ProposalList reader={proposals} revision={revision} onOpen={showDetail} onUnauthorized={onUnauthorized} />
+          </div>
+          {view.kind === 'create' && identity.role === 'Operator' && (
+            <section className="proposal-panel detail-panel" aria-labelledby="create-heading">
+              <h2 id="create-heading">Dados para cadastro</h2>
+              <ProposalCommandForm action="create" repository={proposals} onUnauthorized={onUnauthorized}
+                onCancel={showList} onSuccess={(created) => { refreshList(); showDetail(created.id) }} />
+            </section>
+          )}
+          {view.kind === 'detail' && (
+            <ProposalDetails key={view.id} id={view.id} role={identity.role} repository={proposals}
+              onUnauthorized={onUnauthorized} onChange={refreshList} />
+          )}
         </main>
       </div>
     </div>
@@ -143,14 +179,19 @@ function Login({ gateway, notice, onLogin }: {
 }
 
 type ListResult =
-  | { query: ProposalQuery; attempt: number; page: ProposalPage }
-  | { query: ProposalQuery; attempt: number; message: string }
+  | { query: ProposalQuery; attempt: number; revision: number; page: ProposalPage }
+  | { query: ProposalQuery; attempt: number; revision: number; message: string }
 
-function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUnauthorized: () => void }) {
+function ProposalList({ reader, revision, onOpen, onUnauthorized }: {
+  reader: ProposalRepository
+  revision: number
+  onOpen: (id: string) => void
+  onUnauthorized: () => void
+}) {
   const [query, setQuery] = useState<ProposalQuery>({ page: 1, size: 10 })
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<ListResult | null>(null)
-  const current = result?.query === query && result.attempt === attempt ? result : null
+  const current = result?.query === query && result.attempt === attempt && result.revision === revision ? result : null
   const page = current && 'page' in current ? current.page : null
   const lastPage = page ? Math.min(maxPage, Math.max(1, Math.ceil(page.total / page.size))) : null
 
@@ -158,7 +199,7 @@ function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUn
     const controller = new AbortController()
     reader.list(query, controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setResult({ query, attempt, page: data })
+        if (!controller.signal.aborted) setResult({ query, attempt, revision, page: data })
       },
       (error: unknown) => {
         if (controller.signal.aborted) return
@@ -169,11 +210,11 @@ function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUn
         const message = error instanceof RequestError && error.status === 403
           ? 'Sua conta não tem permissão para consultar estas propostas.'
           : 'Não foi possível carregar as propostas.'
-        setResult({ query, attempt, message })
+        setResult({ query, attempt, revision, message })
       },
     )
     return () => controller.abort()
-  }, [reader, query, attempt, onUnauthorized])
+  }, [reader, query, attempt, revision, onUnauthorized])
 
   return (
     <section id="propostas" className="proposal-panel" aria-labelledby="proposals-title">
@@ -215,7 +256,7 @@ function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUn
       {page && (page.items.length > 0 ? (
         <>
           <p className="scroll-hint">Role a tabela para ver as demais colunas.</p>
-          <ProposalTable proposals={page.items} />
+          <ProposalTable proposals={page.items} onOpen={onOpen} />
         </>
       ) : <p className="list-feedback">Nenhuma proposta nesta página.</p>)}
       <div className="pagination">
@@ -232,7 +273,10 @@ function ProposalList({ reader, onUnauthorized }: { reader: ProposalReader; onUn
   )
 }
 
-function ProposalTable({ proposals }: { proposals: readonly Proposal[] }) {
+function ProposalTable({ proposals, onOpen }: {
+  proposals: readonly Proposal[]
+  onOpen: (id: string) => void
+}) {
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabela de propostas">
       <table>
@@ -249,7 +293,9 @@ function ProposalTable({ proposals }: { proposals: readonly Proposal[] }) {
         <tbody>
           {proposals.map((proposal) => (
             <tr key={proposal.id}>
-              <th scope="row" className="proposal-id">{proposal.id}</th>
+              <th scope="row" className="proposal-id">
+                <button type="button" className="proposal-link" onClick={() => onOpen(proposal.id)}>{proposal.id}</button>
+              </th>
               <td><span className={`status-pill ${proposal.status.toLowerCase()}`}><span className="status-dot" />{statusLabels[proposal.status]}</span></td>
               <td>{proposal.groupCode}</td>
               <td>{proposal.applicantCode}</td>

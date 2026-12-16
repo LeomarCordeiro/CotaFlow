@@ -1,9 +1,9 @@
 import type { Credentials, Session } from '../session'
-import type { ProposalReader } from './proposal-reader'
+import type { ProposalRepository } from './proposal-reader'
 
 export interface ActiveSession {
   readonly identity: Session
-  readonly proposals: ProposalReader
+  readonly proposals: ProposalRepository
 }
 
 export interface SessionGateway {

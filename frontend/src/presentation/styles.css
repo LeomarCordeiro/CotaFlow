@@ -287,6 +287,71 @@ tbody tr:hover { background: #f9fbff; }
 .error-message { padding: 10px 12px; background: #fcecf0; color: #97263d; border-radius: 8px; }
 .login-panel .error-message { margin-top: 16px; }
 
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+.heading-actions button, .action-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.back-button { margin-bottom: 14px; }
+.primary-button { background: var(--blue); color: #fff; border-color: var(--blue); }
+.primary-button:hover:not(:disabled) { background: #1d45ab; }
+.danger-button { color: #922a42; border-color: #e4b8c2; background: #fff4f6; }
+.danger-button:hover:not(:disabled) { background: #fce6ec; }
+.proposal-link {
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  color: #244681;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.detail-stack { display: grid; gap: 20px; }
+.detail-panel { padding: clamp(16px, 3vw, 26px); }
+.detail-panel h2 { font-size: 20px; margin-bottom: 16px; }
+.detail-panel h3 { font-size: 16px; }
+.proposal-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.proposal-fields dt { color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 4px; }
+.proposal-fields dd { overflow-wrap: anywhere; white-space: pre-wrap; }
+.proposal-fields .wide-field { grid-column: 1 / -1; }
+.command-form { display: grid; gap: 14px; max-width: 520px; }
+.command-form fieldset { display: grid; gap: 12px; padding: 0; margin: 0; border: 0; }
+.command-form label { display: grid; gap: 5px; color: #40516a; font-size: 14px; font-weight: 650; }
+.command-form :is(input, textarea) {
+  border: 1px solid #cad5e1;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font: inherit;
+  color: #18243a;
+  background: #fff;
+}
+.command-form textarea { resize: vertical; }
+.detail-actions { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+.action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.success-message { background: #e5f5ed; color: #14664c; padding: 9px 12px; border-radius: 8px; margin-bottom: 14px; }
+.audit-list { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid #c4d5f9; }
+.audit-list li { padding: 0 0 16px; }
+.audit-list li:last-child { padding-bottom: 0; }
+.audit-list p, .audit-heading time { color: var(--muted); font-size: 14px; }
+.audit-heading { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.audit-list p { margin-top: 5px; }
+
 @media (max-width: 1050px) {
   .app-shell { grid-template-columns: 188px minmax(0, 1fr); }
 }
