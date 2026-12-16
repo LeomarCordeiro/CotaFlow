@@ -1,0 +1,15 @@
+.tools/
+**/bin/
+**/obj/
+.vs/
+.vscode/
+TestResults/
+*.user
+*.suo
+.env
+.env.*
+
+.local/
+
+*.secrets.json
+*.local.http

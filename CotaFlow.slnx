@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="src/CotaFlow.Domain/CotaFlow.Domain.csproj" />
+  <Project Path="src/CotaFlow.Application/CotaFlow.Application.csproj" />
+  <Project Path="src/CotaFlow.Infrastructure/CotaFlow.Infrastructure.csproj" />
+  <Project Path="src/CotaFlow.Api/CotaFlow.Api.csproj" />
+  <Project Path="tests/CotaFlow.Tests/CotaFlow.Tests.csproj" />
+  <Project Path="tests/CotaFlow.Api.Tests/CotaFlow.Api.Tests.csproj" />
+  <Project Path="tools/CotaFlow.SecurityTools/CotaFlow.SecurityTools.csproj" />
+  <Project Path="tools/CotaFlow.GroupCatalog.Mock/CotaFlow.GroupCatalog.Mock.csproj" />
+  <Project Path="src/CotaFlow.Observability/CotaFlow.Observability.csproj" />
+  <Project Path="src/CotaFlow.Observability.Hosting/CotaFlow.Observability.Hosting.csproj" />
+</Solution>

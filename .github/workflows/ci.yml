@@ -1,0 +1,107 @@
+name: CotaFlow CI/CD
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: cotaflow_test
+          POSTGRES_USER: cotaflow
+          POSTGRES_PASSWORD: ci-disposable-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cotaflow -d cotaflow_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore CotaFlow.slnx
+      - run: dotnet build CotaFlow.slnx --configuration Release --no-restore
+      - run: dotnet test CotaFlow.slnx --configuration Release --no-build --verbosity normal
+      - name: Apply migration twice
+        env:
+          PGPASSWORD: ci-disposable-only
+        run: |
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0002_proposal_audit.sql
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0003_idempotency.sql
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0002_proposal_audit.sql
+          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0003_idempotency.sql
+      - name: PostgreSQL integration tests
+        env:
+          COTAFLOW_TEST_DATABASE_URL: 'Host=127.0.0.1;Port=5432;Database=cotaflow_test;Username=cotaflow;Password=ci-disposable-only'
+        run: dotnet test tests/CotaFlow.PostgresTests/CotaFlow.PostgresTests.csproj -c Release --verbosity normal
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate Docker Compose
+        shell: pwsh
+        run: ./scripts/test-compose.ps1
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.6.0'
+    needs: [test, compose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build release images
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          registry_path="ghcr.io/${GITHUB_REPOSITORY,,}"
+          api_image="$registry_path-api:$RELEASE_TAG"
+          catalog_image="$registry_path-catalog:$RELEASE_TAG"
+          docker build --target api --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$api_image" .
+          docker build --target catalog --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$catalog_image" .
+          echo "RELEASE_API_IMAGE=$api_image" >> "$GITHUB_ENV"
+          echo "RELEASE_CATALOG_IMAGE=$catalog_image" >> "$GITHUB_ENV"
+      - name: Validate the images to be published
+        shell: pwsh
+        run: ./scripts/test-compose.ps1 -ApiImage $env:RELEASE_API_IMAGE -CatalogImage $env:RELEASE_CATALOG_IMAGE
+      - name: Publish to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$RELEASE_API_IMAGE"
+          docker push "$RELEASE_CATALOG_IMAGE"
+      - name: Prepare deployment bundle
+        run: |
+          mkdir release
+          cp compose.yaml release/
+          cp docs/DELIVERY.md release/README.md
+          cp -r migrations release/
+          api_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$RELEASE_API_IMAGE")"
+          catalog_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$RELEASE_CATALOG_IMAGE")"
+          printf 'COTAFLOW_API_IMAGE=%s\nCOTAFLOW_CATALOG_IMAGE=%s\n' "$api_digest" "$catalog_digest" > release/images.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cotaflow-v0.6.0-compose
+          path: release/
+          if-no-files-found: error

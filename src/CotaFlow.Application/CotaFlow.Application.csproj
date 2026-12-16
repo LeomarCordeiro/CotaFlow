@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../CotaFlow.Domain/CotaFlow.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+# Roadmap de aprendizagem e portfólio
+
+O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a evolução para uma aplicação full stack.
+
+| Versão | Capacidade demonstrável | Evidência exigida |
+|---|---|---|
+| 0.1 | Regras de estado, REST, DI, interfaces, adapter em memória, testes, CI inicial, Dockerfile | build, xUnit e smoke local |
+| 0.2 | PostgreSQL, modelagem, consultas parametrizadas, migrations, índice, paginação e persistência após restart | teste de integração com DB, migration e relatório SQL |
+| 0.3 | Autenticação real, autorização por papel, erros HTTP padronizados, configuração segura e trilha de auditoria | testes 401/403, auditoria, revisão de ameaças |
+| 0.4 | Integração HTTP externa fictícia, timeouts, cancelamento, retry seguro, idempotência, testes de falhas | integração com servidor de teste, replay seguro |
+| 0.5 | Diagnóstico e desempenho: logs estruturados, métricas, health checks de dependências, análise de consulta | evidências de consulta e diagnóstico |
+| 0.6 | CI/CD GitHub Actions: build, testes, imagem, artefato e entrega controlada de ambiente de demonstração | pipeline executado e histórico de PRs |
+| 0.7.0 | SPA independente em `frontend/` com React, Vite e TypeScript | build próprio e estrutura de interface, casos de uso e adaptadores |
+| 0.8.0 | Autenticação, apresentação de ações por papel e integração REST | login, listagem paginada e tratamento de 401/403 |
+| 0.9.0 | Dashboard, gestão de propostas e auditoria | demonstração de criação, submissão, decisão e consulta de histórico |
+| 0.10.0 | Testes ponta a ponta e monitoramento | fluxos automatizados por papel e diagnóstico operacional |
+| 0.11.0 | AWS e Terraform em laboratório | infraestrutura reproduzível e demonstração |
+| 1.0.0 | Release full stack documentada | demonstração e instruções para executar o frontend e o backend |
+
+A v0.6.0 entrega Docker Compose e o pipeline GitHub Actions. As entregas do frontend começam na v0.7.0.
+
+## Evolução full stack
+
+O frontend em `frontend/` e a API em `src/` serão aplicações independentes dentro do mesmo repositório. Os componentes React chamarão casos de uso que acessam o backend por adaptadores REST. O .NET continuará responsável pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL.
+
+A interface apresentará as ações permitidas para cada papel. Operator poderá criar e enviar propostas, Reviewer poderá aprovar ou rejeitar, e Auditor poderá consultar o histórico. A API validará as permissões em cada operação.
+
+O script Python para dados sintéticos e um eventual cliente Flutter seguem como extensões opcionais sem versão definida.
+
+## Aderência à vaga
+
+- C#/.NET e POO/SOLID: regras de domínio encapsuladas, contratos de portas, DI e testes.
+- REST: endpoints com 201/200/400/404/409; rotas e DTOs.
+- Bancos de dados: preparar interface existente para adapter PostgreSQL na v0.2.
+- Git, revisão e pull requests: usar um branch por incremento, abrir PR explicando critérios de aceitação, registrar a revisão de IA e revisão humana. Ainda não existe repositório remoto neste pacote.
+- Testes: separar domínio, aplicação, persistência e testes HTTP.
+- CI/CD: executar CI desde o primeiro commit e evoluir entrega posteriormente.
+- Segurança, observabilidade e cloud: não alegar recursos antes de implementá-los e testá-los.
+- Consórcios: contexto fictício de estudo, não experiência profissional ou expertise regulatória.

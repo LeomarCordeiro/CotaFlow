@@ -1,0 +1,56 @@
+# Changelog
+
+## 0.6.0
+
+- Imagens separadas da API e do catálogo com Dockerfile multiestágio e execução sem root.
+- Docker Compose com volume PostgreSQL dedicado, migrações antes da inicialização da API e verificações de saúde.
+- Smoke automatizado do Compose com autenticação, idempotência, auditoria e persistência após recriar os containers.
+- GitHub Actions com validação do Compose e entrega das imagens no GHCR por tag, acompanhadas de um pacote de implantação.
+
+## 0.5.0
+
+- Observability BCL-only e adapter de hosting OpenTelemetry (API e catálogo).
+- Logs JSON, X-Trace-Id, diagnóstico por categoria e Problem Details correlacionado.
+- Decoradores repository/catalog com métricas e spans; instrumentation por tentativa HTTP; Npgsql metrics.
+- Exporter none/console/OTLP e collector local opcional.
+- Benchmark EXPLAIN ANALYZE BUFFERS em tabela temporária e guia de interpretação.
+- Testes de métricas, spans, redator e correlação. Schema 0001–0003 sem alteração.
+- Validação local em 16/12/2026 no Windows. Restore dos 10 projetos e build Release com zero erros e avisos. Passaram 33 testes (24 de domínio, aplicação e adaptadores, 5 HTTP e 4 com PostgreSQL real), sem falhas nem testes ignorados.
+- Migrações 0001–0003 executadas em `cotaflow_dev` e `cotaflow_test`. Passaram os smokes de segurança e idempotência, integração com o catálogo e observabilidade.
+- Benchmark no PostgreSQL 18.4 com 20.000 e 36.000 registros sintéticos em tabela temporária. A primeira página no plano padrão levou, respectivamente, 0,017 ms e 0,047 ms. Com índices desencorajados, levou 1,297 ms e 2,337 ms. Ambas as execuções terminaram com `ROLLBACK`. A [tabela completa de tempos](../README.md#9--laboratório-de-consultas-postgresql) inclui contagem filtrada e `OFFSET 1000`.
+- OpenTelemetry Collector 0.167.0 atualizado para usar `queue_batch` nos fluxos de traces e métricas, com `flush_timeout: 1s`. A revalidação OTLP/gRPC recebeu 13 spans correlacionados ao timeout HTTP 504 e 331 pontos de métricas da API e do catálogo, com zero avisos ou erros do Collector após o reinício.
+
+## 0.4.0
+
+- Porta IGroupCatalog, cliente HTTP resiliente e mock ASP.NET Core independente.
+- Timeout por tentativa e orçamento total, retries seletivos, backoff e Retry-After.
+- Idempotency-Key obrigatório nos quatro comandos, fingerprint, replay, conflito e snapshot.
+- Migration 0003, transação única para proposta/auditoria/idempotência, lock e CAS.
+- Testes automatizados de integração simulada, HTTP, concorrência e rollback real.
+- Build, migrações, testes e smokes pendentes de execução local.
+
+## 0.3.0
+
+- Login JWT, configuração obrigatória com hashes Identity e chave aleatória.
+- RBAC HTTP + aplicação e autenticação com portas de entrada/saída.
+- Migration 0002, auditoria atômica, histórico por proposta e readiness atualizado.
+- Testes HTTP, testes de autorização no serviço e rollback real em falha de auditoria.
+- Smoke autenticado e ferramenta local de provisionamento.
+- Build, testes, migrações e CI aguardam execução local.
+
+## 0.2.0
+
+- Novo adapter PostgreSQL via Npgsql 10.0.4; consultas SQL explícitas e parametrizadas.
+- Migration 0001 transacional, versionada, bloqueio concorrente e índices.
+- Reidratação de aggregate, controle de concorrência por versão no banco.
+- Seleção memory/postgres e readiness PostgreSQL.
+- Testes reais separados em projeto explícito e guard de banco dedicado.
+- CI configurada para serviço PostgreSQL e reaplicação da migration.
+- Scripts de migration e verificação de persistência após reinício.
+- Laboratório SQL e estudo por analogia Python/Rust.
+
+Aguardando execução de build, unit tests, testes de integração, API e scripts no ambiente .NET/PostgreSQL do usuário. Nenhuma dessas verificações foi executada neste computador.
+
+## 0.1.0
+
+- Fluxo de propostas em memória, REST, arquitetura hexagonal, xUnit, Dockerfile e CI.

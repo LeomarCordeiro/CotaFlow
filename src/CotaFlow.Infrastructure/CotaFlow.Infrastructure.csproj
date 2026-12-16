@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../CotaFlow.Observability/CotaFlow.Observability.csproj" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <ProjectReference Include="../CotaFlow.Domain/CotaFlow.Domain.csproj" />
+    <ProjectReference Include="../CotaFlow.Application/CotaFlow.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,34 @@
+@baseUrl = http://127.0.0.1:5080
+# Use a local copy only: never commit or share tokens.
+@operatorToken = SUBSTITUA_TOKEN
+@reviewerToken = SUBSTITUA_TOKEN
+@auditorToken = SUBSTITUA_TOKEN
+@id = SUBSTITUA_ID
+# Use different UUIDs for distinct logical commands. Repeat the same UUID only for a replay.
+@createKey = 7d0d76d4-33a6-4307-9a80-96af3140d3ff
+@submitKey = 60283c27-69ee-44cb-87de-8770d5fa1034
+@approveKey = 80979a8c-f45c-4c0b-b329-69b18b1bf44c
+
+GET {{baseUrl}}/health
+
+###
+POST {{baseUrl}}/api/v1/proposals
+Authorization: Bearer {{operatorToken}}
+Idempotency-Key: {{createKey}}
+Content-Type: application/json
+
+{"groupCode":"GRP-DEMO","applicantCode":"CAND-DEMO"}
+
+###
+POST {{baseUrl}}/api/v1/proposals/{{id}}/submit
+Authorization: Bearer {{operatorToken}}
+Idempotency-Key: {{submitKey}}
+
+###
+POST {{baseUrl}}/api/v1/proposals/{{id}}/approve
+Authorization: Bearer {{reviewerToken}}
+Idempotency-Key: {{approveKey}}
+
+###
+GET {{baseUrl}}/api/v1/proposals/{{id}}/audit
+Authorization: Bearer {{auditorToken}}

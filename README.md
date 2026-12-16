@@ -1,0 +1,218 @@
+# CotaFlow API — v0.6.0
+
+Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v0.6
+
+- Docker Compose inicia PostgreSQL, aplica as migrações e sobe o catálogo e a API. O banco usa um volume dedicado e a API é publicada em loopback.
+- GitHub Actions executa build, testes .NET, testes PostgreSQL e smoke do Compose. A tag `v0.6.0` aciona a publicação das imagens verificadas no GHCR e gera um pacote Compose para implantação controlada.
+- Consulte o [guia de execução e entrega](docs/DELIVERY.md) para configurar o ambiente, executar o smoke e usar as imagens publicadas.
+
+## Novidades da v0.5
+
+- Logs JSON estruturados e X-Trace-Id correlacionado aos erros e traces.
+- Instrumentação OpenTelemetry em API e catálogo, spans de repositório e tentativas, métricas BCL de HTTP, persistência, catálogo, idempotência e falhas.
+- Configuração Console ou OTLP local; collector opcional Docker, exportação desativada por padrão.
+- Npgsql metrics com nome fixo de datasource e sem tracing de SQL bruto.
+- Laboratório PostgreSQL EXPLAIN ANALYZE, BUFFERS em tabela temporária, sem alteração dos dados permanentes.
+- Testes de emissões de métricas, spans, sanitização e correlação HTTP.
+- Sem novas migrations: schema v0.4 permanece (0001–0003).
+
+## Novidades anteriores (v0.4)
+
+- Porta de saída IGroupCatalog; adapter HttpGroupCatalog (HttpClientFactory) consulta serviço externo HTTP GET antes da criação de proposta.
+- Mock de catálogo ASP.NET Core separado, com grupos fictícios abertos/fechados, 404, falha transitória 503 e resposta lenta.
+- Timeout por tentativa de 750 ms, orçamento total de 3 s, até duas novas tentativas seletivas; backoff 100/200 ms e respeito ao Retry-After dentro do orçamento. Cancelamento do cliente é propagado; sem retry automático de escrita externa.
+- Idempotency-Key UUID obrigatório nos quatro comandos de alteração. Replay por sujeito autenticado e chave, fingerprint SHA-256 de ação e valores canônicos, snapshot da resposta original.
+- Proposta + auditoria + registro de idempotência no mesmo commit PostgreSQL (ou mesma região crítica memory).
+- Migration 0003, testes HTTP, handler de catálogo simulado, testes PostgreSQL concorrentes e rollback, smokes.
+
+## 1 — Build e testes no host
+
+Abra a raiz no Codex ou no VS Code. Utilize SDK e runtime .NET 10 atualizados.
+
+```powershell
+dotnet --list-sdks
+dotnet restore CotaFlow.slnx
+dotnet build CotaFlow.slnx
+dotnet test CotaFlow.slnx
+```
+
+Os testes HTTP usam um catálogo injetado, e os testes do cliente HTTP usam HttpMessageHandler simulado. Não precisam de rede externa nem de servidor do mock. Execute com Storage__Provider ausente ou memory.
+
+Na validação local de 16/12/2026, no Windows, o restore dos 10 projetos da solução e o build em Release passaram com zero erros e avisos. Foram aprovados **33 testes automatizados**, sem falhas nem testes ignorados.
+
+| Suíte | Testes aprovados |
+|---|---:|
+| Domínio, aplicação e adaptadores | 24 |
+| HTTP automatizado | 5 |
+| Integração com PostgreSQL real | 4 |
+
+As migrações 0001–0003 executaram com sucesso em `cotaflow_dev` e `cotaflow_test`, na instância dedicada da porta 55432. Os smokes de segurança e idempotência, integração com o catálogo e observabilidade também passaram.
+
+## 2 — PostgreSQL
+
+Preserve os bancos dedicados cotaflow_dev e cotaflow_test. Se ainda não existem, crie role/bancos dedicados (ver docs/SECURITY.md e v0.3); nunca reutilize banco de outro projeto.
+
+```powershell
+.\scripts\migrate.ps1 -Database cotaflow_dev
+.\scripts\migrate.ps1 -Database cotaflow_dev
+.\scripts\migrate.ps1 -Database cotaflow_test
+```
+
+O script aplica 0001, 0002 e 0003; repetir é seguro no schema de laboratório versionado. Se a política restringe scripts, execute psql -v ON_ERROR_STOP=1 -f para cada arquivo na ordem, indicando o banco dedicado.
+
+```powershell
+$secret = Read-Host "Connection string cotaflow_test" -AsSecureString
+$env:COTAFLOW_TEST_DATABASE_URL = [System.Net.NetworkCredential]::new("", $secret).Password
+Remove-Variable secret
+dotnet test tests/CotaFlow.PostgresTests/CotaFlow.PostgresTests.csproj --verbosity normal
+Remove-Item Env:COTAFLOW_TEST_DATABASE_URL
+```
+
+Connection string Npgsql: Host=127.0.0.1;Port=5432;Database=cotaflow_test;Username=cotaflow_lab;Password=SUA_SENHA. O teste exige nome cotaflow_test ou cotaflow_test_*. Limpa exclusivamente registros criados pelo teste. Não publica credenciais.
+
+## 3 — Configurar observabilidade
+
+Em **cada terminal** que iniciará a API ou catálogo, escolha console (sem Docker):
+
+```powershell
+$env:Telemetry__Exporter = "console"
+$env:OTEL_METRIC_EXPORT_INTERVAL = "5000"
+```
+
+Ou para exportação OTLP local, inicie o collector uma vez em um terminal separado:
+
+```powershell
+docker compose -f observability/compose.yaml up -d
+```
+
+Em cada terminal de aplicação:
+
+```powershell
+$env:Telemetry__Exporter = "otlp"
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4317"
+$env:OTEL_EXPORTER_OTLP_PROTOCOL = "grpc"
+$env:OTEL_METRIC_EXPORT_INTERVAL = "5000"
+```
+
+Para observar os sinais recebidos, use outro terminal: docker compose -f observability/compose.yaml logs -f.
+
+No Collector 0.167.0, os fluxos de traces e métricas usam `queue_batch` com `flush_timeout: 1s`. A configuração substituiu o processador depreciado `batch`. Após validação da configuração e reinício do container, os logs do Collector registraram zero avisos e erros durante o teste.
+
+A API e o catálogo enviaram dados reais via OTLP/gRPC em `127.0.0.1:4317`. O Collector recebeu 13 spans correlacionados ao timeout HTTP 504, com o Trace ID `6dda62a578b7daa26e5e6fd9aa23356e`, e 331 pontos de métricas durante a execução, incluindo HTTP, catálogo, repositório, Npgsql e runtime .NET. A evidência local está em `.local/collector-v05-queue-batch.txt`.
+
+O collector é opcional; não é necessário para compilar ou executar testes unitários. Modo none é o padrão e não transmite dados. O collector debug é apenas local. Os logs são JSON no stdout; console exporter pode misturar sua própria saída de traces e métricas. Os logs não são enviados via OTLP nesta versão.
+
+## 4 — Inicie o catálogo externo de laboratório
+
+Terminal 1:
+
+```powershell
+dotnet run --project tools/CotaFlow.GroupCatalog.Mock -- --urls http://127.0.0.1:5081
+```
+
+Teste: Invoke-RestMethod http://127.0.0.1:5081/api/v1/groups/GRP-DEMO.
+O mock é um segundo sistema real via HTTP, não uma administradora de consórcios.
+GRP-FLAKY devolve 503 somente na primeira solicitação após inicialização; GRP-CLOSED retorna acceptsProposals=false, GRP-MISSING retorna 404, GRP-SLOW atrasa por 10 s. Não exponha na internet.
+
+## 5 — API autenticada
+
+Terminal 2:
+
+```powershell
+.\scripts\configure-auth.ps1
+$env:Catalog__BaseUrl = "http://127.0.0.1:5081/"
+$env:Storage__Provider = "postgres"
+$secret = Read-Host "Connection string cotaflow_dev" -AsSecureString
+$env:ConnectionStrings__CotaFlow = [System.Net.NetworkCredential]::new("", $secret).Password
+Remove-Variable secret
+dotnet run --project src/CotaFlow.Api -- --urls http://127.0.0.1:5080
+```
+
+O configure-auth exige terminal interativo, gera chave JWT e hashes locais de três senhas: operator, reviewer, auditor. Se o Codex não oferecer input interativo, execute em PowerShell interativo. Modo memory continua disponível; requer autenticação e catálogo também. A v0.4 não contém segredos padrão. Preserve a configuração da v0.3 ou gere nova chave; tokens antigos perdem validade quando a chave muda.
+
+## 6 — Smokes
+
+Terminal 3 (certifique-se de que o catálogo e a API estão em execução):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:5080/health
+(Invoke-WebRequest http://127.0.0.1:5080/health/ready -UseBasicParsing).StatusCode
+.\scripts\smoke.ps1
+.\scripts\smoke-integration.ps1
+.\scripts\smoke-observability.ps1
+```
+
+O login admite seis tentativas por IP por minuto. Aguarde quando executar repetidamente. Para provar o retry com GRP-FLAKY, reinicie de fato o catálogo antes do smoke de integração; a primeira tentativa será 503. Os demais casos testam 422/504. O teste unitário do HttpMessageHandler também verifica o número de chamadas (503 seguido de 200).
+
+Para PostgreSQL:
+
+```powershell
+.\scripts\smoke-persistence.ps1 -Mode create
+```
+
+Pare de fato a API (Ctrl+C no terminal 2), reinicie com o mesmo ambiente e rode:
+
+```powershell
+.\scripts\smoke-persistence.ps1 -Mode verify
+```
+
+Para uma prova adicional, pare o catálogo antes de verify: a criação já gravada deve ser reproduzida pelo registro persistente sem consultar o catálogo novamente. Inicie-o novamente para novas propostas. O JSON .local de evidência não contém credenciais.
+
+## 7 — Contrato HTTP
+
+| Método | Rota | Papel | Idempotency-Key |
+|---|---|---|---|
+| GET | /health, /health/ready | público | não |
+| POST | /api/v1/auth/login | público | não |
+| POST | /api/v1/proposals | Operator | obrigatório |
+| GET | /api/v1/proposals, /{id} | todos autenticados | não |
+| POST | /api/v1/proposals/{id}/submit | Operator | obrigatório |
+| POST | /api/v1/proposals/{id}/approve ou /reject | Reviewer | obrigatório |
+| GET | /api/v1/proposals/{id}/audit | Auditor | não |
+
+Cada comando lógico recebe UUID novo. Se houver timeout, perda de resposta ou retry do cliente, reenvie o mesmo UUID e os mesmos valores. Replay retorna o status HTTP original (201 criação, 200 alteração), snapshot original e Idempotency-Replayed: true. Um novo commit retorna false. Repetir a chave após uma mudança posterior NÃO retorna o estado atual: consulte o GET para isso.
+
+Chave ausente ou inválida: 400. Mesma chave+ator, operação ou valores diferentes: 409. Erro de validação, autorização ou integração antes do commit não consome a chave. A chave é isolada pelo sujeito autenticado; não impede duplicidade de negócio com chaves diferentes. A v0.4 não define TTL/limpeza para registros; retenção é indefinida no laboratório. Não inventamos chaves para alterações feitas antes da v0.4.
+
+Respostas do catálogo: 404/fechado → 422; contrato inválido ou erro permanente → 502; falha transitória esgotada → 503; timeout → 504. Nenhuma dessas falhas cria proposta ou evento de sucesso. O readiness atual verifica o banco/schema, não faz chamadas remotas ao catálogo.
+
+## 8 — Segurança e limites
+
+JWT permanece de laboratório, não IdP de produção. Não registre senha, token, hash ou chave, nem exponha os serviços além de loopback. Base URL é configuração confiável, HTTP somente loopback, HTTPS permitido para serviços configurados, sem redirects; não vem dos dados de entrada. O mock não usa credenciais nem dados reais. A consulta GET não reserva grupo nem realiza operação financeira. Chamadas concorrentes com mesma chave podem repetir GET antes do commit, mas só uma grava a proposta, auditoria e resposta. Não há circuit breaker, outbox/eventos distribuídos, entrega garantida de chamadas externas, TTL ou controle de quotas distribuídas nesta versão.
+
+O [ambiente Compose](docs/DELIVERY.md) conecta a API ao catálogo de demonstração pela rede interna do projeto. O modo de execução no host continua disponível.
+
+## 9 — Laboratório de consultas PostgreSQL
+
+```powershell
+.\scripts\benchmark-postgres.ps1 -Database cotaflow_dev -Rows 20000
+```
+
+O script gera relatórios `.local/postgres-plans-*.txt`. Na validação com PostgreSQL 18.4, executei o benchmark em `cotaflow_dev` com 20.000 e 36.000 registros sintéticos. As duas execuções usaram tabela temporária e terminaram com `ROLLBACK`.
+
+| Consulta | 20.000 registros | 36.000 registros |
+|---|---:|---:|
+| Primeira página, plano padrão | 0,017 ms | 0,047 ms |
+| Página com `OFFSET 1000`, plano padrão | 0,121 ms | 0,276 ms |
+| Contagem filtrada | 1,120 ms | 2,219 ms |
+| Primeira página, índices desencorajados | 1,297 ms | 2,337 ms |
+| Página com `OFFSET 1000`, índices desencorajados | 1,408 ms | 2,418 ms |
+
+O plano padrão usou `Index Scan` nas consultas paginadas. Com `OFFSET 1000`, o índice produziu 1.020 linhas para devolver 20. A contagem filtrada usou `Seq Scan`. Os valores são tempos de execução de amostras individuais no ambiente local. Os relatórios incluem tempos de planejamento, planos e buffers. Consulte o [guia do laboratório](docs/PERFORMANCE-LAB.md).
+
+- `.local/postgres-plans-20000-20261216-150826.txt`
+- `.local/postgres-plans-36000-20261216-150827.txt`
+
+## 10 — Documentação e estado
+
+Leia docs/ESTUDO-05.md, docs/OBSERVABILITY.md e docs/PERFORMANCE-LAB.md, além das guias das versões anteriores. A arquitetura hexagonal, RBAC e auditoria foram preservados, com evolução deliberada do contrato de escrita para atomicidade da idempotência.
+
+A v0.5.0 passou na validação local de build, testes, migrações, smokes, benchmarks PostgreSQL e recebimento OTLP/gRPC pelo Collector.
+
+## 11 — Frontend planejado
+
+A partir da **v0.7.0**, o CotaFlow terá uma SPA independente em `frontend/`, no mesmo repositório, com **React, Vite e TypeScript**. A aplicação web terá build e testes próprios e consumirá a API REST. O backend C#/.NET em `src/` mantém a arquitetura hexagonal e responde pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL.
+
+A v0.7.0 prevê a estrutura do frontend e a separação entre interface, casos de uso e adaptadores HTTP. A integração autenticada e as telas serão entregues nas etapas seguintes do [roadmap](docs/ROADMAP.md#evolução-full-stack).

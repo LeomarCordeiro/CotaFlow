@@ -1,0 +1,11 @@
+.tools/
+.local/
+.env
+.env.*
+*.secrets.json
+*.local.http
+**/bin/
+**/obj/
+.git/
+.vscode/
+TestResults/

@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: cotaflow_dev
+      POSTGRES_USER: cotaflow
+      POSTGRES_PASSWORD: ${COTAFLOW_DB_PASSWORD:?Configure COTAFLOW_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cotaflow -d cotaflow_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: postgres:18
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: cotaflow_dev
+      PGUSER: cotaflow
+      PGPASSWORD: ${COTAFLOW_DB_PASSWORD:?Configure COTAFLOW_DB_PASSWORD}
+    volumes:
+      - ./migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["for file in /migrations/000[123]_*.sql; do psql -X -w -v ON_ERROR_STOP=1 -f \"$$file\"; done"]
+
+  catalog:
+    image: ${COTAFLOW_CATALOG_IMAGE:-cotaflow-catalog:0.6.0}
+    build:
+      context: .
+      target: catalog
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:0.6.0}
+    build:
+      context: .
+      target: api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      catalog:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${COTAFLOW_API_PORT:-5080}:8080"
+    environment:
+      Storage__Provider: postgres
+      ConnectionStrings__CotaFlow: "Host=postgres;Database=cotaflow_dev;Username=cotaflow;Password=${COTAFLOW_DB_PASSWORD:?Configure COTAFLOW_DB_PASSWORD}"
+      Catalog__BaseUrl: http://catalog:8080/
+      Catalog__AllowComposeHttp: "true"
+      Auth__SigningKeyBase64: ${Auth__SigningKeyBase64:?Execute configure-auth.ps1}
+      Auth__OperatorPasswordHash: ${Auth__OperatorPasswordHash:?Execute configure-auth.ps1}
+      Auth__ReviewerPasswordHash: ${Auth__ReviewerPasswordHash:?Execute configure-auth.ps1}
+      Auth__AuditorPasswordHash: ${Auth__AuditorPasswordHash:?Execute configure-auth.ps1}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
