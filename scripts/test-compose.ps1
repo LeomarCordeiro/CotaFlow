@@ -3,7 +3,9 @@ param([int]$Port = 15086, [string]$ApiImage, [string]$CatalogImage)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $dotnet = Join-Path $PWD '.tools/dotnet/dotnet.exe'
-if (!(Test-Path $dotnet)) { $dotnet = (Get-Command dotnet -CommandType Application).Source }
+if (!(Test-Path $dotnet)) {
+    $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+}
 $project = "cotaflow-smoke-$([Guid]::NewGuid().ToString('N'))"
 $env:COTAFLOW_API_PORT = "$Port"
 if ([bool]$ApiImage -ne [bool]$CatalogImage) { throw 'Informe as duas imagens ou nenhuma.' }
