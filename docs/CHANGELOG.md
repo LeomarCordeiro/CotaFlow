@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- Terraform para uma VPC de laboratório em duas zonas, balanceador HTTPS interno, ECS Fargate privado, RDS PostgreSQL isolado e logs no CloudWatch.
+- Imagens auxiliares para conexão TLS com o RDS e migrações em uma tarefa separada, com credenciais injetadas pelo Secrets Manager e permissões limitadas para a conta da aplicação.
+- Testes Terraform com provedor AWS simulado, lockfile e instruções de validação e implantação futura.
+- Validação local com Terraform 1.13.5 e provedor AWS 6.75.0. A formatação, a validação e os três testes simulados passaram. Em Docker, as duas migrações consecutivas, os privilégios de `cotaflow_app` e o readiness da API com TLS verificado passaram em um PostgreSQL 18 descartável.
+
 ## 0.10.0
 
 - Playwright testa os fluxos de Operator, Reviewer e Auditor pela interface e pela API real, incluindo rejeição com motivo, auditoria, HTTP 403 e timeout correlacionado pelo Trace ID.

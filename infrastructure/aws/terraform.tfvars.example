@@ -1,0 +1,12 @@
+account_id         = "123456789012"
+region             = "us-east-1"
+availability_zones = ["us-east-1a", "us-east-1b"]
+client_cidrs       = ["10.42.16.0/24"]
+certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-4333-8444-555555555555"
+runtime_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:cotaflow/lab/runtime-AbCdEf"
+images = {
+  api       = "123456789012.dkr.ecr.us-east-1.amazonaws.com/cotaflow-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  catalog   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/cotaflow-catalog@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  migration = "123456789012.dkr.ecr.us-east-1.amazonaws.com/cotaflow-migration@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}
+desired_count = 0

@@ -1,6 +1,10 @@
 .tools/
 .local/
 frontend/
+**/.terraform/
+**/*.tfstate*
+**/*.tfvars*
+**/*.tfplan
 .env
 .env.*
 *.secrets.json

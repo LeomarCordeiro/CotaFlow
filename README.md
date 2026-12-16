@@ -1,6 +1,12 @@
-# CotaFlow — v0.10.0
+# CotaFlow — v0.11.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v0.11
+
+- Infraestrutura de laboratório em Terraform com ALB HTTPS interno, API e catálogo em ECS Fargate, PostgreSQL no RDS e logs no CloudWatch.
+- Migração executada em tarefa separada e credenciais injetadas pelo Secrets Manager. A aplicação acessa o RDS com TLS verificado e com uma conta de privilégios limitados.
+- Validação local com provedor AWS simulado. O [guia de infraestrutura AWS](docs/AWS.md) descreve como repetir a validação sem provisionamento e quais etapas exigiriam autorização para implantar.
 
 ## Novidades da v0.10
 
