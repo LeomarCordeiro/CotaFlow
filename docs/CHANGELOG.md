@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Worker local hospedado pela API, com publicação e consumo assíncronos pelo PostgreSQL. A inbox deduplica por evento e a projeção mantém a maior versão consumida por proposta.
+- Migração 0005 com fila, inbox, projeção e controle de retentativas por etapa. Falhas usam backoff exponencial limitado e, ao esgotar o orçamento, ficam disponíveis para recuperação manual.
+- Métricas e spans OpenTelemetry de publicação e consumo. O smoke da pilha confere seis entregas e duas projeções, inclusive após recriar os contêineres. [Guia operacional](OUTBOX.md)
+- Validação no Windows com build Release sem avisos, 31 testes .NET, 8 testes em PostgreSQL 18, 12 testes do frontend e 4 cenários Playwright no Edge. A migração 0005 foi reaplicada e preservou um evento pendente da v1.1.0. A exportação OTLP chegou ao Tempo e ao Prometheus.
+
 ## 1.1.0
 
 - Eventos de domínio para criação, submissão, aprovação e rejeição de propostas.

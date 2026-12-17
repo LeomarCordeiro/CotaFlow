@@ -7,7 +7,7 @@ namespace CotaFlow.Observability;
 public static class AppTelemetry
 {
     public const string Name = "CotaFlow";
-    public const string Version = "1.1.0";
+    public const string Version = "1.2.0";
     public static readonly ActivitySource Activities = new(Name, Version);
     private static readonly Meter Meter = new(Name, Version);
 
@@ -33,6 +33,10 @@ public static class AppTelemetry
         Meter.CreateCounter<long>("cotaflow.idempotency.results", "{command}");
     private static readonly Counter<long> ApiFailures =
         Meter.CreateCounter<long>("cotaflow.api.failures", "{failure}");
+    private static readonly Counter<long> OutboxDeliveries =
+        Meter.CreateCounter<long>("cotaflow.outbox.deliveries", "{delivery}");
+    private static readonly Histogram<double> OutboxDeliveryDuration =
+        Meter.CreateHistogram<double>("cotaflow.outbox.delivery.duration", "ms");
 
     // All values must come from fixed operation names, bounded HTTP statuses and route templates.
     // Never use proposal ids, actor names, query text, keys or credential data as metric attributes.
@@ -75,4 +79,11 @@ public static class AppTelemetry
     public static void RecordFailure(int status, string category) =>
         ApiFailures.Add(1, new KeyValuePair<string, object?>("http.response.status_code", status),
             new KeyValuePair<string, object?>("error.category", category));
+
+    public static void RecordOutboxDelivery(string stage, string outcome, double elapsedMs)
+    {
+        TagList tags = new() { { "stage", stage }, { "outcome", outcome } };
+        OutboxDeliveries.Add(1, tags);
+        OutboxDeliveryDuration.Record(elapsedMs, tags);
+    }
 }

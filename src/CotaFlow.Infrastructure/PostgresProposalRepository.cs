@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using System.Text.Json;
 using CotaFlow.Application;
 using CotaFlow.Domain;
@@ -83,14 +84,16 @@ public sealed class PostgresProposalRepository(NpgsqlDataSource dataSource) : IP
         };
         await using var insert = new NpgsqlCommand("""
             INSERT INTO cotaflow.proposal_outbox
-                (event_id, proposal_id, proposal_version, event_type, occurred_at)
-            VALUES (@event_id, @proposal_id, @version, @type, @occurred_at)
+                (event_id, proposal_id, proposal_version, event_type, occurred_at, trace_parent)
+            VALUES (@event_id, @proposal_id, @version, @type, @occurred_at, @trace_parent)
             """, connection, transaction);
         insert.Parameters.AddWithValue("event_id", NpgsqlDbType.Uuid, change.Id);
         insert.Parameters.AddWithValue("proposal_id", NpgsqlDbType.Uuid, change.ProposalId);
         insert.Parameters.AddWithValue("version", NpgsqlDbType.Bigint, change.ProposalVersion);
         insert.Parameters.AddWithValue("type", NpgsqlDbType.Text, eventType);
         insert.Parameters.AddWithValue("occurred_at", NpgsqlDbType.TimestampTz, change.OccurredAt.ToUniversalTime());
+        var traceParent = Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity ? activity.Id : null;
+        insert.Parameters.AddWithValue("trace_parent", NpgsqlDbType.Varchar, (object?)traceParent ?? DBNull.Value);
         await insert.ExecuteNonQueryAsync(ct);
     }
 

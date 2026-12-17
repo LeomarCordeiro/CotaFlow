@@ -108,6 +108,15 @@ switch (provider)
         builder.Services.AddSingleton<IProposalRepository>(sp => new ObservedProposalRepository(
             sp.GetRequiredService<PostgresProposalRepository>(), "postgres",
             sp.GetRequiredService<ILogger<ObservedProposalRepository>>()));
+        if (builder.Configuration.GetValue("Outbox:Enabled", true))
+        {
+            builder.Services.AddOptions<OutboxSettings>().BindConfiguration("Outbox")
+                .Validate(s => s.IsValid(), "Configuração inválida do worker da outbox.").ValidateOnStart();
+            builder.Services.AddSingleton<PostgresProposalEventDelivery>();
+            builder.Services.AddSingleton<IProposalEventPublisher>(sp => sp.GetRequiredService<PostgresProposalEventDelivery>());
+            builder.Services.AddSingleton<IProposalEventConsumer>(sp => sp.GetRequiredService<PostgresProposalEventDelivery>());
+            builder.Services.AddHostedService<OutboxWorker>();
+        }
         healthChecks.AddCheck<PostgresReadinessCheck>("postgres", tags: ["ready"]);
         break;
     default:

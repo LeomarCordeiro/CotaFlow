@@ -13,7 +13,13 @@ GRANT USAGE ON SCHEMA cotaflow TO cotaflow_app;
 GRANT SELECT ON cotaflow.schema_migrations TO cotaflow_app;
 GRANT SELECT, INSERT, UPDATE ON cotaflow.proposals TO cotaflow_app;
 GRANT SELECT, INSERT ON cotaflow.proposal_audit, cotaflow.idempotency_records TO cotaflow_app;
-GRANT INSERT ON cotaflow.proposal_outbox TO cotaflow_app;
+GRANT SELECT, INSERT ON cotaflow.proposal_outbox TO cotaflow_app;
+GRANT UPDATE (published_at, attempts, available_at, dead_at, last_error) ON cotaflow.proposal_outbox TO cotaflow_app;
+GRANT SELECT, INSERT ON cotaflow.proposal_event_queue TO cotaflow_app;
+GRANT UPDATE (consumed_at, attempts, available_at, dead_at, last_error) ON cotaflow.proposal_event_queue TO cotaflow_app;
+GRANT SELECT (event_id), INSERT ON cotaflow.proposal_event_inbox TO cotaflow_app;
+GRANT SELECT, INSERT ON cotaflow.proposal_event_projection TO cotaflow_app;
+GRANT UPDATE (proposal_version, event_id, event_type, occurred_at) ON cotaflow.proposal_event_projection TO cotaflow_app;
 COMMIT;
 
 \unset runtime_password

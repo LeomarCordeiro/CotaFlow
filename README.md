@@ -1,14 +1,14 @@
-# CotaFlow — v1.1.0
+# CotaFlow — v1.2.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
 
-## Novidades da v1.1.0
+## Novidades da v1.2.0
 
-- A API registra eventos de criação, submissão, aprovação e rejeição na outbox do PostgreSQL. Proposta, auditoria, resposta idempotente e evento são gravados na mesma transação.
-- A migração `0004` é aplicada pelo Docker Compose e pelo script de migração. A API exige esse schema ao usar PostgreSQL. As rotas, os formatos das respostas e o frontend v1.0.0 seguem compatíveis.
-- Os eventos ficam pendentes até a etapa de publicação. O [guia da outbox](docs/OUTBOX.md) descreve a estrutura dos eventos, as garantias e a validação local.
+- Um worker hospedado pela API publica eventos da outbox na fila PostgreSQL e os consome para manter a projeção da última versão observada de cada proposta.
+- Publicação e consumo têm idempotência por evento, retentativas com backoff e registro de falhas terminais. OpenTelemetry correlaciona as etapas com a requisição de origem quando há contexto de trace.
+- A migração `0005` é aplicada pelo Docker Compose e pelo script local. Os contratos REST e o frontend v1.0.0 seguem compatíveis. [Configuração, garantias e recuperação da outbox](docs/OUTBOX.md)
 
-Para subir a v1.1.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
+Para subir a v1.2.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
 
 ## Executar a v1.0.0 publicada
 
@@ -115,7 +115,7 @@ Preserve os bancos dedicados cotaflow_dev e cotaflow_test. Se ainda não existem
 .\scripts\migrate.ps1 -Database cotaflow_test
 ```
 
-O script aplica as migrações 0001 a 0004. A reaplicação usa o histórico do schema e é segura no banco dedicado. Se a política restringe scripts, execute `psql -v ON_ERROR_STOP=1 -f` para cada arquivo na ordem, indicando o banco dedicado.
+O script aplica as migrações 0001 a 0005. A reaplicação usa o histórico do schema e é segura no banco dedicado. Se a política restringe scripts, execute `psql -v ON_ERROR_STOP=1 -f` para cada arquivo na ordem, indicando o banco dedicado.
 
 ```powershell
 $secret = Read-Host "Connection string cotaflow_test" -AsSecureString

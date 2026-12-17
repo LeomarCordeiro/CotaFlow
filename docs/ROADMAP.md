@@ -17,7 +17,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 0.11.0 | AWS e Terraform em laboratório | infraestrutura reproduzível e demonstração |
 | 1.0.0 | Release full stack documentada | [execução integrada e validação local](RELEASE-1.0.md) |
 | 1.1.0 | Eventos de propostas e Transactional Outbox no PostgreSQL | [atomicidade, concorrência, replay e migração](OUTBOX.md) |
-| 1.2.0 (planejada) | Worker local, publicação e consumo assíncrono | entrega pelo menos uma vez, consumidor idempotente, retries, backoff e telemetria |
+| 1.2.0 | Worker local, publicação e consumo assíncrono | [deduplicação, retentativas, recuperação e sinais OTLP](OUTBOX.md) |
 | 1.3.0 (planejada) | Adaptadores SNS e SQS | validação local do contrato de mensageria e tratamento de mensagens com falha |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.

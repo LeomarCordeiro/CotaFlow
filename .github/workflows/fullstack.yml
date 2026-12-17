@@ -37,7 +37,7 @@ jobs:
         run: npm test
       - name: Validate Compose with PostgreSQL and Playwright
         shell: pwsh
-        run: ./scripts/test-fullstack.ps1
+        run: ./scripts/test-fullstack.ps1 -VerifyOutbox
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

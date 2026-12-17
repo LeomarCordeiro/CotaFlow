@@ -15,7 +15,11 @@ public sealed class PostgresReadinessCheck(NpgsqlDataSource dataSource) : IHealt
                     AND EXISTS (SELECT 1 FROM cotaflow.schema_migrations WHERE version = 2)
                     AND EXISTS (SELECT 1 FROM cotaflow.schema_migrations WHERE version = 3)
                     AND EXISTS (SELECT 1 FROM cotaflow.schema_migrations WHERE version = 4)
+                    AND EXISTS (SELECT 1 FROM cotaflow.schema_migrations WHERE version = 5)
                     AND to_regclass('cotaflow.proposal_outbox') IS NOT NULL
+                    AND to_regclass('cotaflow.proposal_event_queue') IS NOT NULL
+                    AND to_regclass('cotaflow.proposal_event_inbox') IS NOT NULL
+                    AND to_regclass('cotaflow.proposal_event_projection') IS NOT NULL
                     AND to_regclass('cotaflow.idempotency_records') IS NOT NULL
                     AND to_regclass('cotaflow.proposal_audit') IS NOT NULL
                     AND to_regclass('cotaflow.proposals') IS NOT NULL

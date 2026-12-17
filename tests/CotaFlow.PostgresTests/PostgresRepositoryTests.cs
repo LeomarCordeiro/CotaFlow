@@ -240,6 +240,135 @@ public sealed class PostgresRepositoryTests
         return events;
     }
 
+    [Fact]
+    public async Task Concurrent_delivery_is_idempotent_and_projection_keeps_latest_version()
+    {
+        var cs = RequireDedicatedTestDatabase();
+        await using var source = NpgsqlDataSource.Create(cs);
+        await using var secondSource = NpgsqlDataSource.Create(cs);
+        await RequireEmptyDeliveryQueuesAsync(source);
+        var publisher = new PostgresProposalEventDelivery(source);
+        var secondWorker = new PostgresProposalEventDelivery(secondSource);
+        var service = new ProposalService(new PostgresProposalRepository(source), TimeProvider.System, new OpenCatalog());
+        var retry = new DeliveryRetryPolicy(3, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2));
+        var id = (await service.CreateAsync(Operator, Guid.NewGuid(), "G1", "CAND-DELIVERY", Ct)).Snapshot.Id;
+        try
+        {
+            await service.SubmitAsync(Operator, Guid.NewGuid(), id, Ct);
+            var events = await ReadOutboxAsync(source, id);
+            var created = events[0].Id;
+            var submitted = events[1].Id;
+            await RunSqlAsync(source, """
+                UPDATE cotaflow.proposal_outbox SET available_at = statement_timestamp() + interval '1 hour'
+                WHERE event_id = @id
+                """, created);
+
+            var published = Assert.Single((await Task.WhenAll(
+                publisher.PublishNextAsync(retry, Ct), secondWorker.PublishNextAsync(retry, Ct))).OfType<DeliveryResult>());
+            Assert.Equal(new DeliveryResult(submitted, DeliveryOutcome.Published, 1), published);
+            var consumed = Assert.Single((await Task.WhenAll(
+                publisher.ConsumeNextAsync(retry, Ct), secondWorker.ConsumeNextAsync(retry, Ct))).OfType<DeliveryResult>());
+            Assert.Equal(new DeliveryResult(submitted, DeliveryOutcome.Consumed, 1), consumed);
+
+            await RunSqlAsync(source, "UPDATE cotaflow.proposal_outbox SET published_at = NULL WHERE event_id = @id", submitted);
+            Assert.Equal(DeliveryOutcome.Duplicate, (await secondWorker.PublishNextAsync(retry, Ct))?.Outcome);
+            await RunSqlAsync(source, "UPDATE cotaflow.proposal_event_queue SET consumed_at = NULL WHERE event_id = @id", submitted);
+            Assert.Equal(DeliveryOutcome.Duplicate, (await secondWorker.ConsumeNextAsync(retry, Ct))?.Outcome);
+
+            await RunSqlAsync(source, "UPDATE cotaflow.proposal_outbox SET available_at = now() WHERE event_id = @id", created);
+            Assert.Equal(created, (await publisher.PublishNextAsync(retry, Ct))?.EventId);
+            Assert.Equal(created, (await secondWorker.ConsumeNextAsync(retry, Ct))?.EventId);
+            Assert.True((bool)(await RunSqlAsync(source, """
+                SELECT projection.event_id = @id AND projection.proposal_version = 2
+                    AND (SELECT count(*) FROM cotaflow.proposal_event_queue q
+                         JOIN cotaflow.proposal_event_inbox i USING (event_id)
+                         WHERE q.proposal_id = projection.proposal_id) = 2
+                FROM cotaflow.proposal_event_projection projection WHERE projection.event_id = @id
+                """, submitted))!);
+        }
+        finally { await DeleteOwnRowAsync(source, id); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Failed_delivery_rolls_back_effect_and_retries_then_can_be_requeued(bool publish)
+    {
+        await using var source = NpgsqlDataSource.Create(RequireDedicatedTestDatabase());
+        await RequireEmptyDeliveryQueuesAsync(source);
+        var adapter = new PostgresProposalEventDelivery(source);
+        var service = new ProposalService(new PostgresProposalRepository(source), TimeProvider.System, new OpenCatalog());
+        var retry = new DeliveryRetryPolicy(3, TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(90));
+        var id = (await service.CreateAsync(Operator, Guid.NewGuid(), "G1", "CAND-RETRY", Ct)).Snapshot.Id;
+        var (state, effect) = publish
+            ? ("proposal_outbox", "proposal_event_queue")
+            : ("proposal_event_queue", "proposal_event_projection");
+        Func<DeliveryRetryPolicy, CancellationToken, Task<DeliveryResult?>> deliver = publish
+            ? adapter.PublishNextAsync : adapter.ConsumeNextAsync;
+        try
+        {
+            var eventId = Assert.Single(await ReadOutboxAsync(source, id)).Id;
+            if (!publish)
+                Assert.Equal(DeliveryOutcome.Published, (await adapter.PublishNextAsync(retry, Ct))?.Outcome);
+            await RunSqlAsync(source, $"""
+                ALTER TABLE cotaflow.{effect} ADD CONSTRAINT reject_test_delivery
+                CHECK (event_id <> '{eventId:D}'::uuid) NOT VALID
+                """, eventId);
+            try
+            {
+                for (var attempt = 1; attempt <= 3; attempt++)
+                {
+                    var expected = attempt < 3 ? DeliveryOutcome.RetryScheduled : DeliveryOutcome.DeadLettered;
+                    Assert.Equal(new DeliveryResult(eventId, expected, attempt, PostgresErrorCodes.CheckViolation),
+                        await deliver(retry, Ct));
+                    Assert.Null(await deliver(retry, Ct));
+                    Assert.True((bool)(await RunSqlAsync(source, $"""
+                        SELECT NOT EXISTS (SELECT 1 FROM cotaflow.{effect} WHERE event_id = @id)
+                           AND NOT EXISTS (SELECT 1 FROM cotaflow.proposal_event_inbox WHERE event_id = @id)
+                        """, eventId))!);
+                    if (attempt < 3)
+                    {
+                        var delaySeconds = (double)(await RunSqlAsync(source, $"""
+                            SELECT extract(epoch FROM available_at - statement_timestamp())::double precision
+                            FROM cotaflow.{state} WHERE event_id = @id
+                            """, eventId))!;
+                        Assert.InRange(delaySeconds, attempt == 1 ? 50 : 80, attempt == 1 ? 60 : 90);
+                        await RunSqlAsync(source, $"UPDATE cotaflow.{state} SET available_at = now() WHERE event_id = @id", eventId);
+                    }
+                }
+            }
+            finally
+            {
+                await RunSqlAsync(source, $"ALTER TABLE cotaflow.{effect} DROP CONSTRAINT reject_test_delivery", eventId);
+            }
+            Assert.Null(await deliver(retry, Ct));
+            await RunSqlAsync(source, $"""
+                UPDATE cotaflow.{state}
+                SET dead_at = NULL, attempts = 0, available_at = now(), last_error = NULL
+                WHERE event_id = @id AND dead_at IS NOT NULL
+                """, eventId);
+            var recovered = publish ? DeliveryOutcome.Published : DeliveryOutcome.Consumed;
+            Assert.Equal(new DeliveryResult(eventId, recovered, 1), await deliver(retry, Ct));
+        }
+        finally { await DeleteOwnRowAsync(source, id); }
+    }
+
+    private static async Task RequireEmptyDeliveryQueuesAsync(NpgsqlDataSource source)
+    {
+        await using var command = source.CreateCommand("""
+            SELECT NOT EXISTS (SELECT 1 FROM cotaflow.proposal_outbox WHERE published_at IS NULL AND dead_at IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM cotaflow.proposal_event_queue WHERE consumed_at IS NULL AND dead_at IS NULL)
+            """);
+        Assert.True((bool)(await command.ExecuteScalarAsync(Ct))!, "Use um banco isolado sem eventos pendentes.");
+    }
+
+    private static async Task<object?> RunSqlAsync(NpgsqlDataSource source, string sql, Guid id)
+    {
+        await using var command = source.CreateCommand(sql);
+        command.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
+        return await command.ExecuteScalarAsync(Ct);
+    }
+
     private static string RequireDedicatedTestDatabase()
     {
         var value = Environment.GetEnvironmentVariable("COTAFLOW_TEST_DATABASE_URL");
@@ -257,6 +386,14 @@ public sealed class PostgresRepositoryTests
         // Only rows created by this test run are deleted. Never truncate the database.
         await using var connection = await source.OpenConnectionAsync(Ct);
         await using var tx = await connection.BeginTransactionAsync(Ct);
+        await using var delivery = new NpgsqlCommand("""
+            DELETE FROM cotaflow.proposal_event_inbox
+            WHERE event_id IN (SELECT event_id FROM cotaflow.proposal_event_queue WHERE proposal_id = @id);
+            DELETE FROM cotaflow.proposal_event_queue WHERE proposal_id = @id;
+            DELETE FROM cotaflow.proposal_event_projection WHERE proposal_id = @id
+            """, connection, tx);
+        delivery.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
+        await delivery.ExecuteNonQueryAsync(Ct);
         await using var outbox = new NpgsqlCommand("DELETE FROM cotaflow.proposal_outbox WHERE proposal_id = @id", connection, tx);
         outbox.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
         await outbox.ExecuteNonQueryAsync(Ct);
