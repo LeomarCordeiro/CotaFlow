@@ -6,6 +6,24 @@ Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórc
 
 O [guia da release full stack](docs/RELEASE-1.0.md) traz os comandos para subir frontend, API, catálogo e PostgreSQL juntos, criar as contas de laboratório e validar o fluxo. A aplicação usa uma única origem local por padrão em [127.0.0.1:5173](http://127.0.0.1:5173).
 
+### Imagens da v1.0.0 verificadas no GHCR
+
+O [workflow de entrega](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50024985062) testou as três imagens antes da publicação e conferiu os digests no GHCR. As imagens foram construídas a partir da tag Git `v1.0.0`, no commit `2592148`.
+
+| Componente | Tag da imagem no GHCR | Digest verificado |
+|---|---|---|
+| API | `ghcr.io/leomarcordeiro/cotaflow-api:v1.0.0` | `sha256:7e49b1b15f80266fce1c1fa842ad246ba4425ec18f258b233a9387c8d4600898` |
+| Catálogo | `ghcr.io/leomarcordeiro/cotaflow-catalog:v1.0.0` | `sha256:bb30eabef25607b5f5a88f5f3544476650884199281c023ffeb29c2290325513` |
+| Frontend | `ghcr.io/leomarcordeiro/cotaflow-api:frontend-v1.0.0` | `sha256:6e1a83629802801a461f2c1001c4920fc5586186bd52a5d6c517b7ed2e132b42` |
+
+O frontend tem imagem e digest próprios sob uma tag separada no pacote `cotaflow-api`. Baixe o [artefato com o arquivo `images.env`](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50024985062/artifacts/17102632209). Depois de configurar as credenciais conforme o guia, execute na raiz:
+
+```powershell
+docker compose --env-file images.env -f compose.yaml -f compose.fullstack.yaml up --no-build --pull always --wait
+```
+
+Na validação local sem rebuild, confirmei os digests e a revisão OCI dos containers em execução. Os quatro cenários Playwright passaram no Edge com PostgreSQL. O fluxo cobriu criação e envio pelo Operator, aprovação e rejeição pelo Reviewer, histórico pelo Auditor, HTTP 403 para uma ação proibida e HTTP 504 por timeout do catálogo. As decisões e os três eventos de auditoria de cada proposta permaneceram no PostgreSQL após recriar os containers com o mesmo volume e reaplicar as migrações.
+
 ## Novidades da v0.11
 
 - Infraestrutura de laboratório em Terraform com ALB HTTPS interno, API e catálogo em ECS Fargate, PostgreSQL no RDS e logs no CloudWatch.

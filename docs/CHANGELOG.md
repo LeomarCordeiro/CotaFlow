@@ -6,6 +6,15 @@
 - Validação reproduzível com Playwright sobre a pilha Docker real e conferência das decisões e trilhas de auditoria após recriação dos containers.
 - Integração opcional com o monitoramento local por OTLP e guia de execução da release.
 - Validação local com 12 testes do frontend, 29 testes .NET, quatro cenários Playwright na pilha Docker e três testes simulados do Terraform. Após recriar os containers, o teste confirmou as propostas e suas trilhas no PostgreSQL. O Prometheus e o Tempo receberam os sinais do fluxo.
+- Publicação das três imagens construídas a partir de `v1.0.0` no commit `2592148`. O workflow conferiu os digests no registro e gerou `images.env`. [Execução e artefato no GitHub Actions](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50024985062/artifacts/17102632209)
+
+  | Componente | Tag da imagem no GHCR | Digest verificado |
+  |---|---|---|
+  | API | `ghcr.io/leomarcordeiro/cotaflow-api:v1.0.0` | `sha256:7e49b1b15f80266fce1c1fa842ad246ba4425ec18f258b233a9387c8d4600898` |
+  | Catálogo | `ghcr.io/leomarcordeiro/cotaflow-catalog:v1.0.0` | `sha256:bb30eabef25607b5f5a88f5f3544476650884199281c023ffeb29c2290325513` |
+  | Frontend | `ghcr.io/leomarcordeiro/cotaflow-api:frontend-v1.0.0` | `sha256:6e1a83629802801a461f2c1001c4920fc5586186bd52a5d6c517b7ed2e132b42` |
+
+- Validação local sem rebuild com as imagens fixadas pelos três digests. Passaram quatro cenários Playwright no Edge com PostgreSQL, incluindo o fluxo dos três papéis, HTTP 403 e timeout HTTP 504. Após recriar a pilha e reaplicar as migrações, a aprovação, a rejeição e os três eventos de auditoria de cada proposta continuaram disponíveis.
 
 ## 0.11.0
 
