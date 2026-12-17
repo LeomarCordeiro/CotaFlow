@@ -20,8 +20,11 @@ try {
     .or(page.getByText(code, { exact: true })).first();
 
   async function signIn(secret) {
-    await page.getByRole('textbox', { name: 'Usuário', exact: true }).fill('auditor');
-    await page.getByRole('textbox', { name: 'Senha', exact: true }).fill(secret);
+    for (const [field, value] of [['Usuário', 'auditor'], ['Senha', secret]]) {
+      await page.getByRole('textbox', { name: field, exact: true }).click();
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type(value);
+    }
     const response = page.waitForResponse(res => res.url().endsWith('/api/v1/auth/login'));
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     return (await response).status();
