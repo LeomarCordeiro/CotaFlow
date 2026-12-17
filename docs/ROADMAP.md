@@ -15,7 +15,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 0.9.0 | Dashboard, gestão de propostas e auditoria | demonstração de criação, submissão, decisão e consulta de histórico |
 | 0.10.0 | Testes ponta a ponta e monitoramento | fluxos automatizados por papel e diagnóstico operacional |
 | 0.11.0 | AWS e Terraform em laboratório | infraestrutura reproduzível e demonstração |
-| 1.0.0 | Release full stack documentada | demonstração e instruções para executar o frontend e o backend |
+| 1.0.0 | Release full stack documentada | [execução integrada e validação local](RELEASE-1.0.md) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 

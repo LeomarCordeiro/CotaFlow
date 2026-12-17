@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Overlay Docker Compose para executar frontend, API, catálogo, migrações e PostgreSQL em uma pilha. Nginx serve a SPA e encaminha a API na mesma origem local.
+- Validação reproduzível com Playwright sobre a pilha Docker real e conferência das decisões e trilhas de auditoria após recriação dos containers.
+- Integração opcional com o monitoramento local por OTLP e guia de execução da release.
+- Validação local com 12 testes do frontend, 29 testes .NET, quatro cenários Playwright na pilha Docker e três testes simulados do Terraform. Após recriar os containers, o teste confirmou as propostas e suas trilhas no PostgreSQL. O Prometheus e o Tempo receberam os sinais do fluxo.
+
 ## 0.11.0
 
 - Terraform para uma VPC de laboratório em duas zonas, balanceador HTTPS interno, ECS Fargate privado, RDS PostgreSQL isolado e logs no CloudWatch.

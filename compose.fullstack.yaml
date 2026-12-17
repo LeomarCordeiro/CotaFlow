@@ -1,0 +1,32 @@
+name: cotaflow-fullstack
+
+services:
+  api:
+    ports: !reset []
+    environment:
+      Telemetry__Exporter: ${COTAFLOW_STACK_TELEMETRY:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${COTAFLOW_STACK_OTLP:-http://host.docker.internal:14317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+
+  catalog:
+    environment:
+      Telemetry__Exporter: ${COTAFLOW_STACK_TELEMETRY:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${COTAFLOW_STACK_OTLP:-http://host.docker.internal:14317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+
+  web:
+    image: ${COTAFLOW_WEB_IMAGE:-cotaflow-web:1.0.0}
+    build:
+      context: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${COTAFLOW_WEB_PORT:-5173}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

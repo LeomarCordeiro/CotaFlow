@@ -1,6 +1,10 @@
-# CotaFlow — v0.11.0
+# CotaFlow — v1.0.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Executar a v1.0.0
+
+O [guia da release full stack](docs/RELEASE-1.0.md) traz os comandos para subir frontend, API, catálogo e PostgreSQL juntos, criar as contas de laboratório e validar o fluxo. A aplicação usa uma única origem local por padrão em [127.0.0.1:5173](http://127.0.0.1:5173).
 
 ## Novidades da v0.11
 
@@ -238,7 +242,7 @@ A v0.5.0 passou na validação local de build, testes, migrações, smokes, benc
 
 ## 11 — Frontend independente
 
-O **CotaFlow Web v0.10.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. A API C#/.NET usada pela interface é a v0.6.0.
+O **CotaFlow Web v1.0.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. O contrato da API C#/.NET continua na v0.6.0.
 
 Inicie a API com o [Compose na porta 15082](docs/DELIVERY.md#executar-no-windows). Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Em outro terminal, a partir da raiz do repositório, execute:
 
