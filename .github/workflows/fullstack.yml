@@ -87,7 +87,7 @@ jobs:
           )
           api_image="$registry_path-api:$RELEASE_TAG"
           catalog_image="$registry_path-catalog:$RELEASE_TAG"
-          web_image="$registry_path-web:$RELEASE_TAG"
+          web_image="$registry_path-api:frontend-$RELEASE_TAG"
           docker build "${labels[@]}" --target api --tag "$api_image" .
           docker build "${labels[@]}" --target catalog --tag "$catalog_image" .
           docker build "${labels[@]}" --tag "$web_image" frontend

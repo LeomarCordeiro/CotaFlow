@@ -67,3 +67,5 @@ docker compose --env-file images.env -f compose.yaml -f compose.fullstack.yaml u
 ```
 
 Para baixar pacotes privados, autentique o Docker no GHCR com uma conta que tenha acesso às imagens.
+
+A API e o catálogo usam a tag `v1.0.0` em seus respectivos pacotes. O frontend usa a tag `frontend-v1.0.0` no pacote `ghcr.io/leomarcordeiro/cotaflow-api`, com imagem e digest próprios.
