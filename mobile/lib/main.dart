@@ -3,9 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'infrastructure/rest_cotaflow_api.dart';
+import 'infrastructure/oidc_client.dart';
 import 'presentation/app.dart';
 
 void main() {
+  const mode = String.fromEnvironment(
+    'COTAFLOW_AUTH',
+    defaultValue: 'laboratory',
+  );
   const configured = String.fromEnvironment('COTAFLOW_API_URL');
   final target = configured.isEmpty
       ? (kIsWeb
@@ -36,5 +41,42 @@ void main() {
     );
     return;
   }
-  runApp(CotaFlowApp(api: RestCotaFlowApi(http.Client(), target)));
+  if (mode == 'laboratory') {
+    runApp(CotaFlowApp(api: RestCotaFlowApi(http.Client(), target)));
+    return;
+  }
+  final issuer = Uri.tryParse(
+    const String.fromEnvironment('COTAFLOW_OIDC_AUTHORITY'),
+  );
+  const clientId = String.fromEnvironment('COTAFLOW_OIDC_CLIENT_ID');
+  const scope = String.fromEnvironment('COTAFLOW_OIDC_SCOPE');
+  if (mode != 'oidc' ||
+      !isHttpsEndpoint(target) ||
+      !isHttpsEndpoint(issuer) ||
+      clientId.isEmpty ||
+      scope.isEmpty ||
+      RegExp(r'\s').hasMatch(scope) ||
+      (kIsWeb
+          ? Uri.base.scheme != 'https'
+          : defaultTargetPlatform != TargetPlatform.android)) {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: Text('Configuração de autenticação inválida.')),
+        ),
+      ),
+    );
+    return;
+  }
+  final oidc = MobileOidcClient(
+    issuer: issuer!,
+    clientId: clientId,
+    scope: scope,
+    callback: kIsWeb
+        ? Uri.parse(Uri.base.origin).resolve('/auth-redirect.html')
+        : Uri.parse('br.com.leomarcordeiro.cotaflow:/oauth2redirect'),
+  );
+  // Warm up discovery before the browser must open from a user gesture.
+  oidc.prepare().ignore();
+  runApp(CotaFlowApp(api: RestCotaFlowApi(http.Client(), target), oidc: oidc));
 }

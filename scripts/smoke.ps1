@@ -1,7 +1,7 @@
 param(
     [string]$BaseUrl = "http://127.0.0.1:5080",
     [scriptblock]$PasswordProvider,
-    [string]$ExpectedVersion = "1.8.0"
+    [string]$ExpectedVersion = "1.9.0"
 )
 $ErrorActionPreference = "Stop"
 function Get-LabHeaders([string]$Username) {

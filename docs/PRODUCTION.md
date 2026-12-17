@@ -9,6 +9,7 @@ Ative o perfil com `Security__Profile=production` e `DOTNET_ENVIRONMENT=Producti
 | `Security__Oidc__Authority` | Autoridade HTTPS que fornece a descoberta OIDC e as chaves públicas. |
 | `Security__Oidc__Audience` | Audiência reservada à API. |
 | `Security__Oidc__Scope` | Escopo exigido em `scope`, uma lista de valores separados por espaço. |
+| `Security__Oidc__RootCertificatePath` | Caminho opcional para a raiz pública PEM de uma autoridade privada. Sem esse valor, a conexão usa as raízes do sistema. |
 | `Storage__Provider` | `postgres`. |
 | `ConnectionStrings__CotaFlow` | Credencial do papel da aplicação, `SSL Mode=VerifyFull` e CA confiável. Mantenha `Include Error Detail` e `Log Parameters` desativados. |
 | `Catalog__BaseUrl` | URL HTTPS terminada em barra, com certificado confiável. |
@@ -21,7 +22,7 @@ Mantenha a API acessível apenas pelo proxy confiável ou diretamente por TLS. N
 
 O provedor emite access tokens RS256 com emissor, audiência, assinatura, expiração, sujeito de até 255 caracteres e escopo da API. Ele deve atribuir exatamente um papel da aplicação no claim `role`, com valor `Operator`, `Reviewer` ou `Auditor`. A API usa os papéis existentes em HTTP e na aplicação. A auditoria e as chaves de idempotência usam o SHA-256 do emissor, de uma quebra de linha e do sujeito. O identificador de auditoria é estável enquanto o emissor e o sujeito forem mantidos.
 
-O endpoint de login do laboratório responde 404 nesse perfil e as chaves simétricas de laboratório deixam de ser usadas. A SPA e o Flutter atuais fazem login com as contas locais. Para distribui-los nesse perfil, a integração dos clientes com o provedor de identidade ainda precisa ser implementada. Os testes de produção usam descoberta OIDC e chaves simuladas localmente. [Validação de bearer tokens no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
+O endpoint de login do laboratório responde 404 nesse perfil. O React e o Flutter podem usar o [login OIDC da v1.9.0](OIDC.md). Configure origens HTTPS exatas em `Security__Cors__AllowedOrigins__0` e nos índices seguintes quando a API for acessada por navegadores em outra origem. [Validação de bearer tokens no ASP.NET Core](https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
 
 ## Lista de verificação operacional
 

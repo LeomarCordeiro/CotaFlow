@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../application/cotaflow_api.dart';
+import '../application/oidc_login.dart';
 import 'proposals_screen.dart';
 
 const ink = Color(0xff132d2a);
@@ -10,8 +11,9 @@ const brand = Color(0xff17675a);
 const canvas = Color(0xfff3f6f3);
 
 final class CotaFlowApp extends StatefulWidget {
-  const CotaFlowApp({super.key, required this.api});
+  const CotaFlowApp({super.key, required this.api, this.oidc});
   final CotaFlowApi api;
+  final OidcLogin? oidc;
 
   @override
   State<CotaFlowApp> createState() => _CotaFlowAppState();
@@ -80,7 +82,12 @@ class _CotaFlowAppState extends State<CotaFlowApp> {
         ),
       ),
       home: session == null
-          ? _LoginScreen(api: widget.api, onLogin: _start, notice: _notice)
+          ? _LoginScreen(
+              api: widget.api,
+              oidc: widget.oidc,
+              onLogin: _start,
+              notice: _notice,
+            )
           : ProposalsScreen(
               api: widget.api,
               session: session,
@@ -92,8 +99,14 @@ class _CotaFlowAppState extends State<CotaFlowApp> {
 }
 
 class _LoginScreen extends StatefulWidget {
-  const _LoginScreen({required this.api, required this.onLogin, this.notice});
+  const _LoginScreen({
+    required this.api,
+    required this.onLogin,
+    this.oidc,
+    this.notice,
+  });
   final CotaFlowApi api;
+  final OidcLogin? oidc;
   final ValueChanged<Session> onLogin;
   final String? notice;
 
@@ -110,18 +123,23 @@ class _LoginScreenState extends State<_LoginScreen> {
   String? _error;
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    final oidc = widget.oidc;
+    if (_busy || (oidc == null && !_form.currentState!.validate())) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     FocusScope.of(context).unfocus();
     try {
-      final session = await widget.api.login(_name.text.trim(), _password.text);
+      final session = oidc == null
+          ? await widget.api.login(_name.text.trim(), _password.text)
+          : await oidc.signIn();
       if (!mounted) return;
       _password.clear();
       widget.onLogin(session);
     } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on OidcLoginException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -197,51 +215,54 @@ class _LoginScreenState extends State<_LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextFormField(
-                          key: const Key('login-username'),
-                          controller: _name,
-                          enabled: !_busy,
-                          textInputAction: TextInputAction.next,
-                          autocorrect: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Usuário',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Informe o usuário.'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          key: const Key('login-password'),
-                          controller: _password,
-                          enabled: !_busy,
-                          obscureText: !_visible,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: 'Senha',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              tooltip: _visible
-                                  ? 'Ocultar senha'
-                                  : 'Mostrar senha',
-                              icon: Icon(
-                                _visible
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                              onPressed: _busy
-                                  ? null
-                                  : () => setState(() => _visible = !_visible),
+                        if (widget.oidc == null) ...[
+                          TextFormField(
+                            key: const Key('login-username'),
+                            controller: _name,
+                            enabled: !_busy,
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Usuário',
+                              prefixIcon: Icon(Icons.person_outline),
                             ),
+                            validator: (value) =>
+                                value == null || value.trim().isEmpty
+                                ? 'Informe o usuário.'
+                                : null,
                           ),
-                          validator: (value) => value == null || value.isEmpty
-                              ? 'Informe a senha.'
-                              : null,
-                        ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            key: const Key('login-password'),
+                            controller: _password,
+                            enabled: !_busy,
+                            obscureText: !_visible,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              labelText: 'Senha',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                tooltip: _visible
+                                    ? 'Ocultar senha'
+                                    : 'Mostrar senha',
+                                icon: Icon(
+                                  _visible
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                                onPressed: _busy
+                                    ? null
+                                    : () =>
+                                          setState(() => _visible = !_visible),
+                              ),
+                            ),
+                            validator: (value) => value == null || value.isEmpty
+                                ? 'Informe a senha.'
+                                : null,
+                          ),
+                        ],
                         if (error != null) ...[
                           const SizedBox(height: 12),
                           Semantics(
@@ -260,7 +281,13 @@ class _LoginScreenState extends State<_LoginScreen> {
                           child: FilledButton(
                             key: const Key('login-submit'),
                             onPressed: _busy ? null : _submit,
-                            child: Text(_busy ? 'Entrando…' : 'Entrar'),
+                            child: Text(
+                              _busy
+                                  ? 'Entrando…'
+                                  : widget.oidc == null
+                                  ? 'Entrar'
+                                  : 'Entrar com o provedor de identidade',
+                            ),
                           ),
                         ),
                       ],

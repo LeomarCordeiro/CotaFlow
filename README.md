@@ -1,12 +1,17 @@
-# CotaFlow — v1.8.0
+# CotaFlow — v1.9.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v1.9.0
+
+- Login OIDC com Authorization Code e PKCE no React e no Flutter Android e Web.
+- Integração com a API no perfil de produção, com tokens em memória e origens HTTPS explícitas para clientes web. [Configuração e laboratório OIDC](docs/OIDC.md)
 
 ## Novidades da v1.8.0
 
 - Perfil de produção da API com tokens de um provedor OIDC, HTTPS obrigatório, host explícito e proxy confiável configurável.
 - Respostas privadas sem cache, cabeçalhos de proteção da interface web e auditoria de dependências .NET e npm no CI.
-- O Compose local, a SPA e o Flutter seguem usando o login de laboratório. Configuração, verificação e limites do perfil endurecido estão no [guia de produção](docs/PRODUCTION.md).
+- O Compose local usa o login de laboratório por padrão. Configuração, verificação e limites do perfil endurecido estão no [guia de produção](docs/PRODUCTION.md).
 
 ## Novidades da v1.7.0
 

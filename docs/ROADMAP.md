@@ -24,6 +24,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 1.6.0 | Testes de carga e resiliência | [comparação com e sem Redis e recuperação de falhas](LOAD-TESTS.md) |
 | 1.7.0 | App Flutter para consulta de propostas | [login, filtros, paginação e detalhes pela API](MOBILE.md) |
 | 1.8.0 | Reforço de segurança e preparação para produção | [perfil OIDC e HTTPS, testes de rejeição e roteiro operacional](PRODUCTION.md) |
+| 1.9.0 | Login OIDC no React e no Flutter | [clientes públicos com PKCE e consulta no perfil de produção da API](OIDC.md) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 

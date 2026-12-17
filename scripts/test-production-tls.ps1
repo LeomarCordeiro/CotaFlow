@@ -1,5 +1,12 @@
 # Run in a separate PowerShell process. Requires Docker Desktop and curl.
-param([int]$HttpsPort = 16390, [int]$HttpPort = 16391)
+param(
+    [int]$HttpsPort = 16390,
+    [int]$HttpPort = 16391,
+    [string]$OidcAuthority = 'https://idp.cotaflow.example',
+    [string]$OidcRootPath,
+    [string[]]$BrowserOrigins = @(),
+    [scriptblock]$AfterReady
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $dotnet = Join-Path $root '.tools/dotnet/dotnet.exe'
@@ -42,6 +49,7 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/certs/server.crt 
     $san = [System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
     $san.AddDnsName('localhost')
     $request.CertificateExtensions.Add($san.Build())
+    $request.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($true, $false, 0, $true))
     $certificate = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
     $secret = [Guid]::NewGuid().ToString('N')
     [IO.File]::WriteAllBytes("$work/api.pfx", $certificate.Export('Pfx', $secret))
@@ -57,9 +65,13 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/certs/server.crt 
     $env:Security__Profile = 'production'
     $env:Security__PublicHost = 'localhost'
     $env:Security__TrustedProxy = ''
-    $env:Security__Oidc__Authority = 'https://idp.cotaflow.example'
+    $env:Security__Oidc__Authority = $OidcAuthority
+    $env:Security__Oidc__RootCertificatePath = $OidcRootPath
     $env:Security__Oidc__Audience = 'cotaflow-api'
     $env:Security__Oidc__Scope = 'proposals'
+    for ($index = 0; $index -lt $BrowserOrigins.Count; $index++) {
+        Set-Item -Path "Env:Security__Cors__AllowedOrigins__${index}" -Value $BrowserOrigins[$index]
+    }
     $env:Catalog__BaseUrl = 'https://catalog.cotaflow.example/'
     $env:Storage__Provider = 'postgres'
     $env:Outbox__Enabled = 'false'
@@ -87,6 +99,7 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/certs/server.crt 
         throw "Status inesperados no smoke (HTTP $plaintext, login $login, propostas $anonymous)."
     }
     'PRODUCTION TLS OK: HTTPS, HSTS, PostgreSQL VerifyFull, HTTP 400, login local 404 e propostas sem token 401.'
+    if ($AfterReady) { & $AfterReady $name "$work/api.crt" }
 }
 finally {
     if ($process -and !$process.HasExited) {

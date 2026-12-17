@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import type { ProposalPage, ProposalQuery, ProposalRepository } from '../application/ports/proposal-reader'
 import { RequestError } from '../application/ports/session-gateway'
 import type { ActiveSession, SessionGateway } from '../application/ports/session-gateway'
+import type { OidcLogin } from '../application/ports/oidc-login'
 import { permissionsByRole } from '../application/session'
 import { proposalStatuses } from '../domain/proposal'
 import type { Proposal, ProposalStatus } from '../domain/proposal'
@@ -12,9 +13,14 @@ import { ProposalDetails } from './proposal-details'
 import { dateFormat, statusLabels } from './proposal-format'
 const maxPage = 10_000
 
-export function App({ gateway }: { gateway: SessionGateway }) {
-  const [session, setSession] = useState<ActiveSession | null>(null)
-  const [notice, setNotice] = useState('')
+type SignIn = { gateway: SessionGateway; oidc?: never } | { oidc: OidcLogin; gateway?: never }
+
+export function App({ gateway, oidc, initialSession, initialNotice }: SignIn & {
+  initialSession?: ActiveSession
+  initialNotice?: string
+}) {
+  const [session, setSession] = useState<ActiveSession | null>(initialSession ?? null)
+  const [notice, setNotice] = useState(initialNotice ?? '')
 
   const expireSession = useCallback(() => {
     setSession(null)
@@ -28,6 +34,7 @@ export function App({ gateway }: { gateway: SessionGateway }) {
   }, [session, expireSession])
 
   if (!session) {
+    if (oidc) return <OidcLoginScreen login={oidc} notice={notice} />
     return <Login gateway={gateway} notice={notice} onLogin={(active) => {
       setNotice('')
       setSession(active)
@@ -60,7 +67,7 @@ function Workspace({ session, onSignOut, onUnauthorized }: {
           <a className="nav-proposals" aria-current={view.kind === 'list' ? 'page' : undefined}
             href="#propostas" onClick={showList}><ClipboardList aria-hidden="true" size={18} /> Propostas</a>
         </nav>
-        <span className="sidebar-version">CotaFlow Web · v1.0.0</span>
+        <span className="sidebar-version">CotaFlow Web · v1.9.0</span>
       </aside>
       <div className="workspace">
         <header className="workspace-bar">
@@ -119,6 +126,35 @@ function Brand() {
       <span className="brand-icon"><Activity aria-hidden="true" size={22} /></span>
       <span>CotaFlow</span>
     </div>
+  )
+}
+
+function OidcLoginScreen({ login, notice }: { login: OidcLogin; notice: string }) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  async function begin() {
+    setPending(true)
+    setError('')
+    try {
+      await login.begin()
+    } catch {
+      setError('Não foi possível acessar o provedor de identidade. Tente novamente.')
+      setPending(false)
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <div className="login-panel">
+        <Brand />
+        <header><h1>Entrar no CotaFlow</h1></header>
+        {(error || notice) && <p className="error-message" role="alert">{error || notice}</p>}
+        <button type="button" disabled={pending} onClick={begin}>
+          {pending ? 'Abrindo provedor…' : 'Entrar com o provedor de identidade'}
+        </button>
+      </div>
+    </main>
   )
 }
 

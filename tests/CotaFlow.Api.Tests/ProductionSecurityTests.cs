@@ -37,6 +37,8 @@ public sealed class ProductionSecurityTests
     [InlineData("Security:TrustedProxy", "0.0.0.0")]
     [InlineData("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")]
     [InlineData("Security:Oidc:Authority", "http://identity.cotaflow.example")]
+    [InlineData("Security:Cors:AllowedOrigins:0", "http://app.cotaflow.example")]
+    [InlineData("Security:Cors:AllowedOrigins:0", "https://app.cotaflow.example/")]
     [InlineData("Catalog:BaseUrl", "http://127.0.0.1:5081/")]
     [InlineData("ConnectionStrings:ProposalRedis", "localhost,ssl=false")]
     [InlineData("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317")]
@@ -84,6 +86,25 @@ public sealed class ProductionSecurityTests
             context.Request.Headers["X-Forwarded-Proto"] = "https";
         });
         Assert.Equal(expectedStatus, response.Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://app.cotaflow.example", true)]
+    [InlineData("https://app.cotaflow.example.other", false)]
+    [InlineData("http://app.cotaflow.example", false)]
+    public async Task Cors_allows_only_configured_https_origins(string origin, bool allowed)
+    {
+        using var factory = new ProductionFactory("Security:Cors:AllowedOrigins:0", "https://app.cotaflow.example");
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri($"https://{Host}") });
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/proposals");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(allowed, response.Headers.TryGetValues("Access-Control-Allow-Origin", out var values));
+        if (allowed) Assert.Equal(origin, Assert.Single(values!));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 
     [Fact]

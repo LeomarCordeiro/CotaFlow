@@ -1,4 +1,5 @@
 import 'package:cotaflow_mobile/application/cotaflow_api.dart';
+import 'package:cotaflow_mobile/application/oidc_login.dart';
 import 'package:cotaflow_mobile/presentation/app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,7 +51,43 @@ Future<void> login(WidgetTester tester, {String password = 'secret'}) async {
   await tester.pumpAndSettle();
 }
 
+class FakeOidcLogin implements OidcLogin {
+  bool cancelled = true;
+
+  @override
+  Future<Session> signIn() async {
+    if (cancelled) throw const OidcLoginException('O login foi cancelado.');
+    return Session(
+      'oidc-auditor',
+      'oidc-test-token',
+      DateTime.now().add(const Duration(minutes: 5)),
+    );
+  }
+}
+
 void main() {
+  testWidgets('OIDC usa o provedor, permite tentar novamente e encerra a sessão', (
+    tester,
+  ) async {
+    final oidc = FakeOidcLogin();
+    final api = FakeApi();
+    await tester.pumpWidget(CotaFlowApp(api: api, oidc: oidc));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-password')), findsNothing);
+    final button = find.byKey(const Key('login-submit'));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('O login foi cancelado.'), findsOneWidget);
+    oidc.cancelled = false;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Sessão de oidc-auditor'), findsOneWidget);
+    expect(api.requests.single, (1, null));
+    await tester.tap(find.byTooltip('Sair'));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+  });
+
   testWidgets('login inválido, paginação, filtro, detalhes e logout', (
     tester,
   ) async {

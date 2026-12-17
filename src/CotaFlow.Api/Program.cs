@@ -29,6 +29,14 @@ if (production is not null)
         throw new InvalidOperationException("O perfil de produção não pode executar no ambiente Development.");
     builder.WebHost.ConfigureKestrel(options =>
         options.Limits.MaxRequestBodySize = ProposalAttachmentService.MaxBytes);
+    if (production.BrowserOrigins.Length > 0)
+    {
+        builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+            .WithOrigins(production.BrowserOrigins)
+            .WithMethods("GET", "POST")
+            .WithHeaders("Authorization", "Content-Type", "Idempotency-Key")
+            .WithExposedHeaders("X-Trace-Id", "Idempotency-Replayed")));
+    }
 }
 
 builder.AddCotaFlowObservability("cotaflow-api", includePostgres: true);
@@ -256,6 +264,8 @@ app.Use(async (context, next) =>
     }
     await next(context);
 });
+if (production?.BrowserOrigins.Length > 0)
+    app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

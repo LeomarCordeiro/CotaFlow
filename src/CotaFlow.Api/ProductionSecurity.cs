@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using CotaFlow.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,7 +12,8 @@ using Npgsql;
 
 namespace CotaFlow.Api;
 
-internal sealed record ProductionSecurity(string Host, string Authority, string Audience, string Scope, IPAddress? Proxy)
+internal sealed record ProductionSecurity(string Host, string Authority, string Audience, string Scope, IPAddress? Proxy,
+    string[] BrowserOrigins, X509Certificate2? OidcRoot)
 {
     public static ProductionSecurity? Read(IConfiguration configuration, string storageProvider)
     {
@@ -61,7 +63,14 @@ internal sealed record ProductionSecurity(string Host, string Authority, string 
                  configuration[$"OTEL_EXPORTER_OTLP_{signal}_ENDPOINT"] is { } endpoint && !IsHttpsEndpoint(endpoint))))
             throw new InvalidOperationException("O exportador OTLP de produção exige endpoints HTTPS.");
 
-        return new(host!, authority!, audience, scope, proxy);
+        var browserOrigins = configuration.GetSection("Security:Cors:AllowedOrigins").Get<string[]>() ?? [];
+        if (browserOrigins.Any(origin => !IsHttpsEndpoint(origin) ||
+            new Uri(origin).GetLeftPart(UriPartial.Authority) != origin))
+            throw new InvalidOperationException("Security:Cors:AllowedOrigins aceita origens HTTPS exatas, sem barra final.");
+
+        var rootPath = configuration["Security:Oidc:RootCertificatePath"];
+        var oidcRoot = string.IsNullOrWhiteSpace(rootPath) ? null : X509CertificateLoader.LoadCertificateFromFile(rootPath);
+        return new(host!, authority!, audience, scope, proxy, browserOrigins, oidcRoot);
     }
 
     public static bool IsHttpsEndpoint(string? endpoint) =>
@@ -75,6 +84,16 @@ internal sealed record ProductionSecurity(string Host, string Authority, string 
         options.MapInboundClaims = false;
         options.IncludeErrorDetails = false;
         options.SaveToken = false;
+        if (OidcRoot is not null)
+        {
+            var chainPolicy = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust };
+            chainPolicy.CustomTrustStore.Add(OidcRoot);
+            options.BackchannelHttpHandler = new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                SslOptions = { CertificateChainPolicy = chainPolicy }
+            };
+        }
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true, ValidateAudience = true, ValidAudience = Audience,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0
+
+- React e Flutter com login OIDC via Authorization Code e PKCE S256. O React recebe o redirecionamento da SPA, o Flutter Web usa a janela do provedor e o Android usa o navegador do sistema.
+- Sessão dos clientes em memória, com expiração, tratamento de 401/403 e saída local. CORS opcional da API de produção restrito às origens HTTPS configuradas.
+- Laboratório Keycloak e PostgreSQL para validar os clientes web contra a API real. [Guia OIDC](OIDC.md)
+- Validação no Windows com 55 testes .NET, 12 testes React, sete testes Flutter e quatro cenários Playwright de regressão do laboratório. No Edge, o React consultou propostas com os três papéis e o Flutter Web com Auditor.
+- No emulador Android 35, o APK debug abriu o formulário do Keycloak no Chrome do sistema, usou PKCE S256, recebeu o callback, consultou uma proposta como Auditor na API de produção e encerrou a sessão local.
+
 ## 1.8.0
 
 - Perfil de produção da API com validação de tokens OIDC RS256, escopo e papel, identidade estável na auditoria e login local desabilitado. Exige host explícito, HTTPS e PostgreSQL com `VerifyFull`. [Configuração e roteiro operacional](PRODUCTION.md)
