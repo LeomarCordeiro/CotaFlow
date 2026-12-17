@@ -46,11 +46,39 @@ final class ProposalPage {
 }
 
 final class Session {
-  const Session(this.username, this.token, this.expiresAt);
+  const Session(this.username, this.token, this.expiresAt, {this.role});
   final String username;
   final String token;
   final DateTime expiresAt;
+  final ProposalRole? role;
 }
+
+enum ProposalRole {
+  operator('Operator'),
+  reviewer('Reviewer'),
+  auditor('Auditor');
+
+  const ProposalRole(this.label);
+  final String label;
+}
+
+enum ProposalAction {
+  create('Criar proposta'),
+  submit('Enviar para análise'),
+  approve('Aprovar proposta'),
+  reject('Rejeitar proposta');
+
+  const ProposalAction(this.label);
+  final String label;
+}
+
+typedef ProposalAuditEvent = ({
+  String action,
+  String actor,
+  String role,
+  int version,
+  DateTime occurredAt,
+});
 
 enum ApiFailure {
   invalidLogin,
@@ -58,6 +86,9 @@ enum ApiFailure {
   forbidden,
   missing,
   throttled,
+  invalidInput,
+  conflict,
+  groupUnavailable,
   unavailable,
   invalidResponse,
 }
@@ -69,10 +100,14 @@ final class ApiException implements Exception {
   String get message => switch (failure) {
     ApiFailure.invalidLogin => 'Usuário ou senha inválidos.',
     ApiFailure.expired => 'Sua sessão expirou. Entre novamente.',
-    ApiFailure.forbidden => 'Sua conta não tem acesso a esta consulta.',
+    ApiFailure.forbidden => 'Sua conta não tem acesso a esta operação.',
     ApiFailure.missing => 'A proposta não está disponível.',
     ApiFailure.throttled =>
       'Muitas tentativas. Aguarde um minuto e tente novamente.',
+    ApiFailure.invalidInput => 'Confira os dados informados.',
+    ApiFailure.conflict => 'A proposta mudou. Atualize e tente novamente.',
+    ApiFailure.groupUnavailable =>
+      'O grupo está indisponível para novas propostas.',
     ApiFailure.unavailable =>
       'Não foi possível conectar à API. Tente novamente.',
     ApiFailure.invalidResponse => 'A API retornou uma resposta inválida.',
@@ -87,4 +122,12 @@ abstract interface class CotaFlowApi {
     ProposalStatus? status,
   });
   Future<Proposal> detail(Session session, String id);
+  Future<Proposal> execute(
+    Session session,
+    ProposalAction action,
+    String idempotencyKey, {
+    String? id,
+    Map<String, String>? body,
+  });
+  Future<List<ProposalAuditEvent>> audit(Session session, String id);
 }

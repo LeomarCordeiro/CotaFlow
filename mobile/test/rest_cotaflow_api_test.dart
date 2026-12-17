@@ -26,7 +26,52 @@ const proposal = {
 };
 
 void main() {
+  test('comando envia a chave idempotente e auditoria lê a trilha', () async {
+    final api = RestCotaFlowApi(
+      MockClient((request) async {
+        expect(request.headers['Authorization'], 'Bearer lab-token');
+        if (request.method == 'POST') {
+          expect(request.url.path, '/api/v1/proposals/$proposalId/reject');
+          expect(request.headers['Idempotency-Key'], proposalId);
+          expect(jsonDecode(request.body), {'reason': 'Pendência fictícia'});
+            return http.Response.bytes(utf8.encode(jsonEncode(proposal)), 200);
+        }
+        expect(request.url.path, '/api/v1/proposals/$proposalId/audit');
+        return http.Response(
+          jsonEncode([
+            {
+              'proposalId': proposalId,
+              'action': 'Rejected',
+              'actorSubject': 'reviewer',
+              'actorRole': 'Reviewer',
+              'proposalVersion': 3,
+              'occurredAt': '2026-12-17T12:01:00Z',
+            },
+          ]),
+          200,
+        );
+      }),
+      origin,
+      now: () => now,
+    );
+    final rejected = await api.execute(
+      session,
+      ProposalAction.reject,
+      proposalId,
+      id: proposalId,
+      body: {'reason': 'Pendência fictícia'},
+    );
+    expect(rejected.status, ProposalStatus.rejected);
+    final audit = await api.audit(session, proposalId);
+    expect(audit.single.actor, 'reviewer');
+    expect(audit.single.action, 'Rejected');
+  });
+
   test('login envia JSON e define a expiração sem armazenar a senha', () async {
+    final claims = base64Url.encode(
+      utf8.encode(jsonEncode({'role': 'Auditor'})),
+    );
+    final token = 'header.$claims.signature';
     final api = RestCotaFlowApi(
       MockClient((request) async {
         expect(request.url.path, '/api/v1/auth/login');
@@ -39,7 +84,7 @@ void main() {
         });
         return http.Response(
           jsonEncode({
-            'accessToken': 'lab-token',
+            'accessToken': token,
             'tokenType': 'Bearer',
             'expiresIn': 90,
           }),
@@ -50,7 +95,8 @@ void main() {
       now: () => now,
     );
     final result = await api.login('auditor', 'laboratório');
-    expect(result.token, 'lab-token');
+    expect(result.token, token);
+    expect(result.role, ProposalRole.auditor);
     expect(result.expiresAt, now.add(const Duration(seconds: 90)));
   });
 

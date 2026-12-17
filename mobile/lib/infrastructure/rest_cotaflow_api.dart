@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../application/cotaflow_api.dart';
+import 'token_role.dart';
 
 final class RestCotaFlowApi implements CotaFlowApi {
   RestCotaFlowApi(this._client, this._origin, {DateTime Function()? now})
@@ -16,10 +17,12 @@ final class RestCotaFlowApi implements CotaFlowApi {
   @override
   Future<Session> login(String username, String password) async {
     final started = _now();
-    final result = await _request(
-      'POST',
-      ['api', 'v1', 'auth', 'login'],
-      credentials: {'username': username, 'password': password},
+    final result = _object(
+      await _request(
+        'POST',
+        ['api', 'v1', 'auth', 'login'],
+        body: {'username': username, 'password': password},
+      ),
     );
     final token = result['accessToken'];
     final expires = result['expiresIn'];
@@ -34,7 +37,12 @@ final class RestCotaFlowApi implements CotaFlowApi {
         expires > 86400) {
       throw const ApiException(ApiFailure.invalidResponse);
     }
-    return Session(username, token, started.add(Duration(seconds: expires)));
+    return Session(
+      username,
+      token,
+      started.add(Duration(seconds: expires)),
+      role: tokenRole(token),
+    );
   }
 
   @override
@@ -44,15 +52,17 @@ final class RestCotaFlowApi implements CotaFlowApi {
     ProposalStatus? status,
   }) async {
     const size = 20;
-    final result = await _request(
-      'GET',
-      ['api', 'v1', 'proposals'],
-      session: session,
-      query: {
-        'page': '$page',
-        'size': '$size',
-        if (status != null) 'status': status.apiValue,
-      },
+    final result = _object(
+      await _request(
+        'GET',
+        ['api', 'v1', 'proposals'],
+        session: session,
+        query: {
+          'page': '$page',
+          'size': '$size',
+          if (status != null) 'status': status.apiValue,
+        },
+      ),
     );
     final items = result['items'];
     final total = result['total'];
@@ -81,12 +91,75 @@ final class RestCotaFlowApi implements CotaFlowApi {
     return result;
   }
 
-  Future<Map<String, dynamic>> _request(
+  @override
+  Future<Proposal> execute(
+    Session session,
+    ProposalAction action,
+    String idempotencyKey, {
+    String? id,
+    Map<String, String>? body,
+  }) async {
+    final result = _proposal(
+      await _request(
+        'POST',
+        [
+          'api',
+          'v1',
+          'proposals',
+          if (action != ProposalAction.create) ...[id!, action.name],
+        ],
+        session: session,
+        body: body,
+        idempotencyKey: idempotencyKey,
+      ),
+    );
+    if (id != null && result.id != id) {
+      throw const ApiException(ApiFailure.invalidResponse);
+    }
+    return result;
+  }
+
+  @override
+  Future<List<ProposalAuditEvent>> audit(Session session, String id) async {
+    final result = await _request('GET', [
+      'api',
+      'v1',
+      'proposals',
+      id,
+      'audit',
+    ], session: session);
+    if (result is! List) throw const ApiException(ApiFailure.invalidResponse);
+    return [
+      for (final entry in result)
+        switch (_object(entry)) {
+          {
+            'proposalId': final String proposalId,
+            'action': final String action,
+            'actorSubject': final String actor,
+            'actorRole': final String role,
+            'proposalVersion': final int version,
+            'occurredAt': final String timestamp,
+          }
+              when proposalId == id && DateTime.tryParse(timestamp) != null =>
+            (
+              action: action,
+              actor: actor,
+              role: role,
+              version: version,
+              occurredAt: DateTime.parse(timestamp),
+            ),
+          _ => throw const ApiException(ApiFailure.invalidResponse),
+        },
+    ];
+  }
+
+  Future<Object?> _request(
     String method,
     List<String> path, {
     Session? session,
     Map<String, String>? query,
-    Map<String, String>? credentials,
+    Map<String, String>? body,
+    String? idempotencyKey,
   }) async {
     if (session != null && !session.expiresAt.isAfter(_now())) {
       throw const ApiException(ApiFailure.expired);
@@ -101,9 +174,12 @@ final class RestCotaFlowApi implements CotaFlowApi {
     if (session != null) {
       request.headers['Authorization'] = 'Bearer ${session.token}';
     }
-    if (credentials != null) {
+    if (idempotencyKey != null) {
+      request.headers['Idempotency-Key'] = idempotencyKey;
+    }
+    if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.body = jsonEncode(credentials);
+      request.body = jsonEncode(body);
     }
     final http.Response response;
     try {
@@ -119,23 +195,28 @@ final class RestCotaFlowApi implements CotaFlowApi {
     final code = response.statusCode;
     if (code < 200 || code >= 300) {
       throw ApiException(switch (code) {
-        401 =>
-          credentials == null ? ApiFailure.expired : ApiFailure.invalidLogin,
+        401 => session == null ? ApiFailure.invalidLogin : ApiFailure.expired,
+        400 => ApiFailure.invalidInput,
         403 => ApiFailure.forbidden,
         404 => ApiFailure.missing,
+        409 => ApiFailure.conflict,
+        422 => ApiFailure.groupUnavailable,
         429 => ApiFailure.throttled,
         >= 500 => ApiFailure.unavailable,
         _ => ApiFailure.invalidResponse,
       });
     }
     try {
-      final result = jsonDecode(utf8.decode(response.bodyBytes));
-      if (result is Map<String, dynamic>) return result;
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw const ApiException(ApiFailure.invalidResponse);
     }
-    throw const ApiException(ApiFailure.invalidResponse);
   }
+
+  static Map<String, dynamic> _object(Object? value) =>
+      value is Map<String, dynamic>
+      ? value
+      : throw const ApiException(ApiFailure.invalidResponse);
 
   static Proposal _proposal(Object? json) {
     if (json is! Map<String, dynamic>) {

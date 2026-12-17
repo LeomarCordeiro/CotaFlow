@@ -2,6 +2,12 @@
 
 O cliente Flutter em `mobile/` usa o login e as consultas da API existente. Operator, Reviewer e Auditor podem consultar propostas com os papéis validados pelo backend. O app permite filtrar por situação, navegar entre páginas e abrir os detalhes de uma proposta, incluindo o motivo de rejeição quando disponível.
 
+- **Operator** pode cadastrar propostas e enviar rascunhos para análise.
+- **Reviewer** pode aprovar ou rejeitar propostas em análise. A rejeição exige motivo.
+- **Auditor** consulta o histórico no detalhe da proposta.
+
+A interface usa o papel do access token para exibir as ações. A API autoriza cada operação e registra as alterações. Os comandos usam chaves de idempotência.
+
 A sessão fica em memória e termina por expiração, HTTP 401 ou logout. Um HTTP 403 preserva a sessão e apresenta a mensagem de acesso negado. A senha não é armazenada. Para uma API fora do laboratório, configure uma origem HTTPS.
 
 Use o [guia OIDC](OIDC.md) para compilar o Android ou a prévia web com o login do provedor de identidade e a API em perfil de produção.

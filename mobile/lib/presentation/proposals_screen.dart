@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../application/cotaflow_api.dart';
+import 'proposal_action_dialog.dart';
 
 final class ProposalsScreen extends StatefulWidget {
   const ProposalsScreen({
@@ -25,6 +26,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
   int _page = 1;
   String? _selected;
   Proposal? _detail;
+  List<ProposalAuditEvent>? _audit;
   String? _error;
   bool _loading = true;
   int _request = 0;
@@ -41,6 +43,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _audit = null;
     });
     try {
       if (selected == null) {
@@ -52,7 +55,15 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
         if (mounted && revision == _request) setState(() => _results = data);
       } else {
         final data = await widget.api.detail(widget.session, selected);
-        if (mounted && revision == _request) setState(() => _detail = data);
+        final audit = widget.session.role == ProposalRole.auditor
+            ? await widget.api.audit(widget.session, selected)
+            : null;
+        if (mounted && revision == _request) {
+          setState(() {
+            _detail = data;
+            _audit = audit;
+          });
+        }
       }
     } on ApiException catch (error) {
       if (!mounted || revision != _request) return;
@@ -81,6 +92,21 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
   void _changePage(int page) {
     _page = page;
     _load();
+  }
+
+  Future<void> _act(ProposalAction action, {String? id}) async {
+    final result = await showDialog<Object>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProposalActionDialog(
+        action: action,
+        execute: (key, body) =>
+            widget.api.execute(widget.session, action, key, id: id, body: body),
+      ),
+    );
+    if (!mounted) return;
+    if (result == ApiFailure.expired) widget.onExpired();
+    if (result is Proposal) _open(result.id);
   }
 
   @override
@@ -146,6 +172,20 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
                 'Sessão de ${widget.session.username}',
                 style: theme.textTheme.bodyMedium,
               ),
+              if (widget.session.role case final role?)
+                Text(
+                  'Papel: ${role.label}',
+                  style: theme.textTheme.labelMedium,
+                ),
+              if (widget.session.role == ProposalRole.operator)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: () => _act(ProposalAction.create),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Nova proposta'),
+                  ),
+                ),
               const SizedBox(height: 18),
               InputDecorator(
                 decoration: const InputDecoration(
@@ -258,6 +298,14 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
     if (_loading || _error != null || proposal == null) return _feedback();
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
+    final actions = switch ((widget.session.role, proposal.status)) {
+      (ProposalRole.operator, ProposalStatus.draft) => [ProposalAction.submit],
+      (ProposalRole.reviewer, ProposalStatus.submitted) => [
+        ProposalAction.approve,
+        ProposalAction.reject,
+      ],
+      _ => <ProposalAction>[],
+    };
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -292,13 +340,53 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
                 ),
                 if (proposal.rejectionReason case final reason?)
                   _Field('Motivo da rejeição', reason),
+                if (actions.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final action in actions)
+                        FilledButton(
+                          onPressed: () => _act(action, id: proposal.id),
+                          child: Text(action.label),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),
         ),
+        if (_audit case final audit?)
+          Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Trilha de auditoria', style: theme.textTheme.titleLarge),
+                if (audit.isEmpty) const Text('Nenhum evento registrado.'),
+                for (final event in audit)
+                  ListTile(
+                    title: Text(
+                      '${_eventLabel(event.action)} · versão ${event.version}',
+                    ),
+                    subtitle: Text(
+                      '${event.role} · ${event.actor}\n${localizations.formatCompactDate(event.occurredAt.toLocal())} ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(event.occurredAt.toLocal()))}',
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
+
+  static String _eventLabel(String action) => switch (action) {
+    'Created' => 'Criada',
+    'Submitted' => 'Enviada para análise',
+    'Approved' => 'Aprovada',
+    'Rejected' => 'Rejeitada',
+    _ => action,
+  };
 }
 
 class _ProposalTile extends StatelessWidget {

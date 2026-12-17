@@ -2,6 +2,7 @@ import 'package:oidc/oidc.dart';
 
 import '../application/cotaflow_api.dart';
 import '../application/oidc_login.dart';
+import 'token_role.dart';
 
 bool isHttpsEndpoint(Uri? uri) =>
     uri != null &&
@@ -86,6 +87,7 @@ final class MobileOidcClient implements OidcLogin {
             : user.uidRequired,
         token,
         expiry,
+        role: tokenRole(token),
       );
     } on OidcLoginException {
       rethrow;
