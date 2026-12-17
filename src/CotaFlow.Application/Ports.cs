@@ -16,14 +16,18 @@ public interface IProposalUseCases
 
 // Mutation, audit and idempotency result are one atomic unit of work.
 // The PostgreSQL adapter also records the aggregate's change in its durable outbox.
-public interface IProposalRepository
+public interface IProposalRepository : IProposalQueries
 {
     Task<CommandResult?> FindReplayAsync(CommandIdentity command, CancellationToken ct);
     Task<CommandResult> CommitAsync(CommandIdentity command, Proposal? expected, Proposal next,
         ProposalAuditEntry audit, CancellationToken ct);
+    Task<IReadOnlyList<ProposalAuditEntry>> ReadAuditAsync(Guid id, CancellationToken ct);
+}
+
+public interface IProposalQueries
+{
     Task<Proposal?> FindAsync(Guid id, CancellationToken ct);
     Task<ProposalPage> ListAsync(ProposalStatus? status, int page, int size, CancellationToken ct);
-    Task<IReadOnlyList<ProposalAuditEntry>> ReadAuditAsync(Guid id, CancellationToken ct);
 }
 
 public sealed record ProposalPage(IReadOnlyList<Proposal> Items, int Page, int Size, int Total);

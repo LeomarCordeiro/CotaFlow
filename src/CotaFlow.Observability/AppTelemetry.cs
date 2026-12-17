@@ -7,9 +7,13 @@ namespace CotaFlow.Observability;
 public static class AppTelemetry
 {
     public const string Name = "CotaFlow";
-    public const string Version = "1.4.0";
+    public const string Version = "1.5.0";
     public static readonly ActivitySource Activities = new(Name, Version);
     private static readonly Meter Meter = new(Name, Version);
+    private static readonly Counter<long> ProposalCacheReads =
+        Meter.CreateCounter<long>("cotaflow.proposal.cache.reads", "{read}");
+    private static readonly Histogram<double> ProposalCacheDuration =
+        Meter.CreateHistogram<double>("cotaflow.proposal.cache.duration", "ms");
 
     private static readonly Counter<long> HttpRequests =
         Meter.CreateCounter<long>("cotaflow.http.requests", "{request}");
@@ -85,5 +89,12 @@ public static class AppTelemetry
         TagList tags = new() { { "stage", stage }, { "outcome", outcome }, { "transport", transport } };
         OutboxDeliveries.Add(1, tags);
         OutboxDeliveryDuration.Record(elapsedMs, tags);
+    }
+
+    public static void RecordProposalCache(string operation, string outcome, double elapsedMs)
+    {
+        TagList tags = new() { { "operation", operation }, { "outcome", outcome } };
+        ProposalCacheReads.Add(1, tags);
+        ProposalCacheDuration.Record(elapsedMs, tags);
     }
 }

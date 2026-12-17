@@ -20,6 +20,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 1.2.0 | Worker local, publicação e consumo assíncrono | [deduplicação, retentativas, recuperação e sinais OTLP](OUTBOX.md) |
 | 1.3.0 | Adaptadores SNS e SQS opcionais | [validação local da entrega, deduplicação e DLQ](MESSAGING.md) |
 | 1.4.0 | Anexos de propostas via API e Amazon S3 | [papéis, recuperação de upload e auditoria com LocalStack](ATTACHMENTS.md) |
+| 1.5.0 | Cache distribuído com Redis | [acertos entre instâncias, invalidação e fallback](CACHE.md) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 

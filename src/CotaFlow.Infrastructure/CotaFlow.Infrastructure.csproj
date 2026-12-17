@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../CotaFlow.Observability/CotaFlow.Observability.csproj" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="StackExchange.Redis" Version="3.2.0" />
     <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0.2" />
     <PackageReference Include="AWSSDK.SQS" Version="4.1.0.2" />
     <PackageReference Include="AWSSDK.S3" Version="4.1.100" />

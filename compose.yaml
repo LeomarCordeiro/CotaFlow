@@ -40,7 +40,7 @@ services:
       retries: 20
 
   api:
-    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.4.0}
+    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.5.0}
     build:
       context: .
       target: api

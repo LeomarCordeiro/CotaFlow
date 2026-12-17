@@ -23,6 +23,7 @@ GRANT UPDATE (proposal_version, event_id, event_type, occurred_at) ON cotaflow.p
 GRANT SELECT, INSERT ON cotaflow.proposal_attachments, cotaflow.proposal_attachment_audit TO cotaflow_app;
 GRANT UPDATE (completed_at) ON cotaflow.proposal_attachments TO cotaflow_app;
 GRANT USAGE ON SEQUENCE cotaflow.proposal_attachment_audit_id_seq TO cotaflow_app;
+GRANT SELECT ON cotaflow.proposal_cache_revision TO cotaflow_app;
 COMMIT;
 
 \unset runtime_password

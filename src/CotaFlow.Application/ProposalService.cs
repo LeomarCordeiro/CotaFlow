@@ -2,7 +2,8 @@ using CotaFlow.Domain;
 
 namespace CotaFlow.Application;
 
-public sealed class ProposalService(IProposalRepository repository, TimeProvider clock, IGroupCatalog catalog)
+public sealed class ProposalService(IProposalRepository repository, TimeProvider clock, IGroupCatalog catalog,
+    IProposalQueries? queries = null)
     : IProposalUseCases
 {
     public async Task<CommandResult> CreateAsync(OperationActor actor, Guid key, string? groupCode,
@@ -34,7 +35,7 @@ public sealed class ProposalService(IProposalRepository repository, TimeProvider
     public async Task<Proposal> GetAsync(OperationActor actor, Guid id, CancellationToken ct)
     {
         actor.Require(ActorRole.Operator, ActorRole.Reviewer, ActorRole.Auditor);
-        return await FindAsync(id, ct);
+        return await (queries ?? repository).FindAsync(id, ct) ?? throw new ProposalNotFoundException();
     }
 
     public Task<ProposalPage> ListAsync(OperationActor actor, ProposalStatus? status, int page, int size,
@@ -43,7 +44,7 @@ public sealed class ProposalService(IProposalRepository repository, TimeProvider
         actor.Require(ActorRole.Operator, ActorRole.Reviewer, ActorRole.Auditor);
         if (page is < 1 or > 10_000 || size is < 1 or > 100)
             throw new ApplicationValidationException("page deve ser de 1 a 10000; size, de 1 a 100.");
-        return repository.ListAsync(status, page, size, ct);
+        return (queries ?? repository).ListAsync(status, page, size, ct);
     }
 
     public Task<CommandResult> SubmitAsync(OperationActor actor, Guid key, Guid id, CancellationToken ct)

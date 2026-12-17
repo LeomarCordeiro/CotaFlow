@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      ProposalCache__Enabled: "true"
+      ProposalCache__TtlSeconds: ${COTAFLOW_PROPOSAL_CACHE_TTL_SECONDS:-60}
+      ConnectionStrings__ProposalRedis: redis:6379
+  redis:
+    image: redis:8.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]

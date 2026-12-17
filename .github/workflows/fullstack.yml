@@ -41,6 +41,9 @@ jobs:
       - name: Validate SNS, SQS, dead-letter redrive and S3 attachments in LocalStack
         shell: pwsh
         run: ./scripts/test-messaging.ps1
+      - name: Validate distributed proposal cache with Redis and PostgreSQL
+        shell: pwsh
+        run: ./scripts/test-cache.ps1
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

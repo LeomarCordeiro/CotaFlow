@@ -4,6 +4,7 @@ param(
     [string]$BrowserChannel,
     [switch]$VerifyMonitoring,
     [switch]$VerifyOutbox,
+    [switch]$WithRedis,
     [string]$SourceRoot = (Split-Path $PSScriptRoot),
     [string]$ApiImage,
     [string]$CatalogImage,
@@ -56,9 +57,12 @@ foreach ($role in 'Operator','Reviewer','Auditor') {
 }
 
 function Invoke-ReleaseCompose {
-    docker compose -p $project -f compose.yaml -f compose.fullstack.yaml @args
+    docker compose -p $project @composeFiles @args
     if ($LASTEXITCODE) { throw "Docker Compose falhou (exit $LASTEXITCODE)." }
 }
+
+$composeFiles = @('-f', 'compose.yaml', '-f', 'compose.fullstack.yaml')
+if ($WithRedis) { $composeFiles += @('-f', 'compose.cache.yaml') }
 
 function Read-ReleaseDatabase([string]$Sql) {
     Invoke-ReleaseCompose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U cotaflow -d cotaflow_dev -Atc $Sql
@@ -153,8 +157,8 @@ try {
     }
     Write-Host 'FULL STACK OK: quatro cenários Playwright, decisões e trilhas persistidas após recriar os containers.'
 } catch {
-    docker compose -p $project -f compose.yaml -f compose.fullstack.yaml ps --all
-    docker compose -p $project -f compose.yaml -f compose.fullstack.yaml logs --tail 35
+    docker compose -p $project @composeFiles ps --all
+    docker compose -p $project @composeFiles logs --tail 35
     throw
 } finally {
     Invoke-ReleaseCompose down --volumes

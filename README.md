@@ -1,6 +1,11 @@
-# CotaFlow — v1.4.0
+# CotaFlow — v1.5.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v1.5.0
+
+- Cache Redis opcional para consultas de propostas por ID e listagens paginadas. Cada alteração confirmada invalida a geração anterior em todas as instâncias.
+- A migração `0007` mantém a revisão do cache no PostgreSQL. Quando Redis fica indisponível, as consultas continuam no PostgreSQL. [Configuração e garantias do cache](docs/CACHE.md)
 
 ## Novidades da v1.4.0
 
@@ -13,7 +18,7 @@ Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórc
 - O consumo SQS confirma a mensagem após o commit. Entregas repetidas com o mesmo ID não alteram a projeção de novo. Mensagens que esgotam o limite de recebimentos seguem para a DLQ do SQS.
 - O laboratório usa LocalStack e PostgreSQL descartáveis. O schema continua na migração `0005`, e os contratos REST seguem compatíveis. [Configuração e validação de SNS/SQS](docs/MESSAGING.md)
 
-Para subir a v1.4.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
+Para subir a v1.5.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
 
 ## Executar a v1.0.0 publicada
 
@@ -120,7 +125,7 @@ Preserve os bancos dedicados cotaflow_dev e cotaflow_test. Se ainda não existem
 .\scripts\migrate.ps1 -Database cotaflow_test
 ```
 
-O script aplica as migrações 0001 a 0006. A reaplicação usa o histórico do schema e é segura no banco dedicado. Se a política restringe scripts, execute `psql -v ON_ERROR_STOP=1 -f` para cada arquivo na ordem, indicando o banco dedicado.
+O script aplica as migrações 0001 a 0007. A reaplicação usa o histórico do schema e é segura no banco dedicado. Se a política restringe scripts, execute `psql -v ON_ERROR_STOP=1 -f` para cada arquivo na ordem, indicando o banco dedicado.
 
 ```powershell
 $secret = Read-Host "Connection string cotaflow_test" -AsSecureString

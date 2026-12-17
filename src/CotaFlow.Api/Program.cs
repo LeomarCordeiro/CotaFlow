@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -124,6 +125,22 @@ switch (provider)
         builder.Services.AddSingleton<IProposalRepository>(sp => new ObservedProposalRepository(
             sp.GetRequiredService<PostgresProposalRepository>(), "postgres",
             sp.GetRequiredService<ILogger<ObservedProposalRepository>>()));
+        if (builder.Configuration.GetValue<bool>("ProposalCache:Enabled"))
+        {
+            var cache = builder.Configuration.GetSection("ProposalCache").Get<ProposalCacheSettings>() ?? new();
+            var connection = builder.Configuration.GetConnectionString("ProposalRedis");
+            if (cache.TtlSeconds is < 1 or > 600 || string.IsNullOrWhiteSpace(connection))
+                throw new InvalidOperationException("Configure Redis e um TTL de cache entre 1 e 600 segundos.");
+            var options = ConfigurationOptions.Parse(connection);
+            options.AbortOnConnectFail = false;
+            options.ConnectTimeout = 750;
+            options.ConnectRetry = 0;
+            options.AsyncTimeout = 500;
+            options.BacklogPolicy = BacklogPolicy.FailFast;
+            builder.Services.AddSingleton(cache);
+            builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(options));
+            builder.Services.AddSingleton<IProposalQueries, RedisProposalQueries>();
+        }
         if (builder.Configuration.GetValue("Outbox:Enabled", true))
         {
             builder.Services.AddOptions<OutboxSettings>().BindConfiguration("Outbox")

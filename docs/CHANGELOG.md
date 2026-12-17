@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Cache distribuído opcional com Redis para detalhes e listagens filtradas de propostas, com TTL e métricas de acerto, falta e indisponibilidade.
+- Migração 0007 com invalidação por revisão transacional no PostgreSQL. Comandos, auditoria e idempotência continuam consultando o PostgreSQL diretamente.
+- Overlay do Docker Compose e teste de integração Redis/PostgreSQL no workflow Full Stack. [Guia do cache](CACHE.md)
+- Validação no Windows com build Release sem avisos, 31 testes .NET, 8 testes PostgreSQL, 2 integrações LocalStack, teste de cache distribuído e 4 cenários Playwright com Redis. A migração 0007 foi aplicada duas vezes em banco descartável.
+
 ## 1.4.0
 
 - Rotas REST para envio, listagem, download e auditoria de anexos PDF de propostas por papel.
