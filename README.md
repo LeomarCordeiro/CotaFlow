@@ -1,6 +1,11 @@
-# CotaFlow — v1.6.0
+# CotaFlow — v1.7.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v1.7.0
+
+- Cliente Flutter independente em `mobile/` para login e consulta de propostas, com filtro por situação, paginação e detalhes.
+- O app usa a API REST existente e mantém a sessão em memória. [Como executar e testar no Android ou pré-visualizar na web](docs/MOBILE.md)
 
 ## Novidades da v1.6.0
 

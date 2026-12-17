@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- App Flutter em `mobile/` com login JWT, listagem paginada, filtro de situação, detalhes e logout.
+- Sessão em memória, expiração e tratamento de HTTP 401, 403 e 429. O cliente usa os contratos REST existentes. [Guia do app](MOBILE.md)
+- Validação no Windows com análise estática limpa, seis testes Flutter, build web, APK debug e fluxo completo no Edge e no emulador Android API 35 contra a API e o PostgreSQL locais.
+
 ## 1.6.0
 
 - Laboratório HTTP com volume de dados, concorrência e número de rodadas configuráveis, aquecimento e relatório JSON com vazão, erros, p50, p95 e p99.

@@ -22,6 +22,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 1.4.0 | Anexos de propostas via API e Amazon S3 | [papéis, recuperação de upload e auditoria com LocalStack](ATTACHMENTS.md) |
 | 1.5.0 | Cache distribuído com Redis | [acertos entre instâncias, invalidação e fallback](CACHE.md) |
 | 1.6.0 | Testes de carga e resiliência | [comparação com e sem Redis e recuperação de falhas](LOAD-TESTS.md) |
+| 1.7.0 | App Flutter para consulta de propostas | [login, filtros, paginação e detalhes pela API](MOBILE.md) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 
@@ -31,7 +32,7 @@ O frontend em `frontend/` e a API em `src/` serão aplicações independentes de
 
 A interface apresentará as ações permitidas para cada papel. Operator poderá criar e enviar propostas, Reviewer poderá aprovar ou rejeitar, e Auditor poderá consultar o histórico. A API validará as permissões em cada operação.
 
-O script Python para dados sintéticos e um eventual cliente Flutter seguem como extensões opcionais sem versão definida.
+O app Flutter em `mobile/` usa a API em modo de consulta. O script Python para dados sintéticos segue como extensão opcional.
 
 ## Aderência à vaga
 

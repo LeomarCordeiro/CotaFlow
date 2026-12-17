@@ -48,6 +48,49 @@ jobs:
         shell: pwsh
         run: ./scripts/test-load.ps1 -Rows 10000 -Workers 8 -OperationsPerWorker 100 -Rounds 1
 
+  mobile:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6.0.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Flutter 3.50.3
+        run: |
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz \
+            --output "$archive"
+          echo "2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  $archive" | sha256sum --check
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze, test and build Flutter web
+        working-directory: mobile
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+          flutter build web --no-pub --no-web-resources-cdn
+      - name: Install Chromium for Flutter smoke
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Validate Flutter login and queries with the local API
+        shell: pwsh
+        run: ./scripts/test-mobile.ps1 -Web
+
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
