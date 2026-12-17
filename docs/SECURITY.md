@@ -1,5 +1,7 @@
 # Modelo de segurança — laboratório 0.3
 
+Este documento descreve o perfil de laboratório. O perfil de produção da v1.8.0 tem [configuração, verificações e pré-requisitos próprios](PRODUCTION.md).
+
 ## Fluxo
 
 1. POST /api/v1/auth/login recebe credenciais em corpo JSON. O serviço de aplicação (ILoginUseCase) usa as portas ICredentialVerifier e IAccessTokenIssuer.

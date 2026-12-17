@@ -23,6 +23,7 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 1.5.0 | Cache distribuído com Redis | [acertos entre instâncias, invalidação e fallback](CACHE.md) |
 | 1.6.0 | Testes de carga e resiliência | [comparação com e sem Redis e recuperação de falhas](LOAD-TESTS.md) |
 | 1.7.0 | App Flutter para consulta de propostas | [login, filtros, paginação e detalhes pela API](MOBILE.md) |
+| 1.8.0 | Reforço de segurança e preparação para produção | [perfil OIDC e HTTPS, testes de rejeição e roteiro operacional](PRODUCTION.md) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 
@@ -39,7 +40,7 @@ O app Flutter em `mobile/` usa a API em modo de consulta. O script Python para d
 - C#/.NET e POO/SOLID: regras de domínio encapsuladas, contratos de portas, DI e testes.
 - REST: endpoints com 201/200/400/404/409; rotas e DTOs.
 - Bancos de dados: preparar interface existente para adapter PostgreSQL na v0.2.
-- Git, revisão e pull requests: usar um branch por incremento, abrir PR explicando critérios de aceitação, registrar a revisão de IA e revisão humana. Ainda não existe repositório remoto neste pacote.
+- Git, revisão e pull requests: usar um branch por incremento, abrir PR explicando critérios de aceitação, registrar a revisão de IA e revisão humana.
 - Testes: separar domínio, aplicação, persistência e testes HTTP.
 - CI/CD: executar CI desde o primeiro commit e evoluir entrega posteriormente.
 - Segurança, observabilidade e cloud: não alegar recursos antes de implementá-los e testá-los.

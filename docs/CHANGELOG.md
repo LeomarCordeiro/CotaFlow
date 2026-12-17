@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- Perfil de produção da API com validação de tokens OIDC RS256, escopo e papel, identidade estável na auditoria e login local desabilitado. Exige host explícito, HTTPS e PostgreSQL com `VerifyFull`. [Configuração e roteiro operacional](PRODUCTION.md)
+- Cache desabilitado nas respostas da API, proteção contra inclusão em frames e interpretação indevida de tipos, CSP e política de permissões no Nginx. O login de laboratório limita o corpo da requisição.
+- Auditoria de dependências transitivas .NET e verificação de severidade no npm incorporadas ao CI. Os jobs de teste do workflow CI/CD fazem checkout sem persistir credenciais.
+- Validação local no Windows com build Release sem avisos, 50 testes .NET, 12 testes do frontend e quatro cenários Playwright no Edge, com PostgreSQL e Redis reais. As decisões, trilhas e seis eventos da outbox foram verificados após recriar a pilha.
+- O smoke TLS verificou HTTPS, HSTS, PostgreSQL com certificado validado, rejeição de HTTP e desabilitação do login de laboratório no perfil de produção. As consultas de vulnerabilidades do NuGet e npm não retornaram achados nas fontes consultadas.
+
 ## 1.7.0
 
 - App Flutter em `mobile/` com login JWT, listagem paginada, filtro de situação, detalhes e logout.

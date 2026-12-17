@@ -9,6 +9,8 @@ using CotaFlow.Domain;
 using CotaFlow.Infrastructure;
 using CotaFlow.Observability;
 using CotaFlow.Observability.Hosting;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -19,6 +21,15 @@ using Npgsql;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
+var provider = (builder.Configuration["Storage:Provider"] ?? "memory").Trim().ToLowerInvariant();
+var production = ProductionSecurity.Read(builder.Configuration, provider);
+if (production is not null)
+{
+    if (builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("O perfil de produção não pode executar no ambiente Development.");
+    builder.WebHost.ConfigureKestrel(options =>
+        options.Limits.MaxRequestBodySize = ProposalAttachmentService.MaxBytes);
+}
 
 builder.AddCotaFlowObservability("cotaflow-api", includePostgres: true);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
@@ -28,16 +39,24 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 
-builder.Services.AddOptions<AuthSettings>().BindConfiguration("Auth")
-    .Validate(s => s.IsValid(), "Configure a chave JWT base64 (>=32 bytes) e três hashes Identity V3 distintos.")
-    .ValidateOnStart();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
-builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<AuthSettings>>((options, configured) =>
+var bearer = builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme);
+if (production is not null)
+    bearer.Configure(production.ConfigureBearer);
+else
+{
+    builder.Services.AddOptions<AuthSettings>().BindConfiguration("Auth")
+        .Validate(s => s.IsValid(), "Configure a chave JWT base64 (>=32 bytes) e três hashes Identity V3 distintos.")
+        .ValidateOnStart();
+    builder.Services.AddSingleton<ICredentialVerifier, LabCredentialVerifier>();
+    builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
+    builder.Services.AddScoped<ILoginUseCase, LoginService>();
+    bearer.Configure<IOptions<AuthSettings>>((options, configured) =>
     {
         var auth = configured.Value;
         options.MapInboundClaims = false;
         options.IncludeErrorDetails = false;
+        options.SaveToken = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true, ValidIssuer = auth.Issuer,
@@ -66,6 +85,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             }
         };
     });
+}
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
@@ -86,17 +106,14 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0, AutoReplenishment = true
         }));
 });
-builder.Services.AddSingleton<ICredentialVerifier, LabCredentialVerifier>();
-builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
-builder.Services.AddScoped<ILoginUseCase, LoginService>();
-
-var provider = (builder.Configuration["Storage:Provider"] ?? "memory").Trim().ToLowerInvariant();
 var attachmentsEnabled = builder.Configuration.GetValue<bool>("Attachments:Enabled");
 if (attachmentsEnabled)
 {
     var s3 = builder.Configuration.GetSection("Attachments:S3").Get<S3AttachmentSettings>() ?? new();
     if (provider != "postgres" || !s3.IsValid())
         throw new InvalidOperationException("Anexos exigem PostgreSQL e configuração S3 válida.");
+    if (production is not null && !string.IsNullOrEmpty(s3.ServiceUrl))
+        throw new InvalidOperationException("O perfil de produção exige o endpoint padrão do S3.");
     builder.Services.AddSingleton(s3);
     builder.Services.AddSingleton<IAmazonS3>(_ => s3.CreateClient());
     builder.Services.AddSingleton<IAttachmentObjectStore, S3AttachmentObjectStore>();
@@ -132,6 +149,8 @@ switch (provider)
             if (cache.TtlSeconds is < 1 or > 600 || string.IsNullOrWhiteSpace(connection))
                 throw new InvalidOperationException("Configure Redis e um TTL de cache entre 1 e 600 segundos.");
             var options = ConfigurationOptions.Parse(connection);
+            if (production is not null && !options.Ssl)
+                throw new InvalidOperationException("O perfil de produção exige TLS no Redis.");
             options.AbortOnConnectFail = false;
             options.ConnectTimeout = 750;
             options.ConnectRetry = 0;
@@ -157,6 +176,8 @@ switch (provider)
                     var messaging = builder.Configuration.GetSection("Outbox:Aws").Get<AwsProposalMessagingSettings>() ?? new();
                     if (!messaging.IsValid())
                         throw new InvalidOperationException("Configure região, tópico, fila e DLQ do transporte SNS/SQS.");
+                    if (production is not null && !string.IsNullOrEmpty(messaging.ServiceUrl))
+                        throw new InvalidOperationException("O perfil de produção exige os endpoints padrão de SNS e SQS.");
                     builder.Services.AddSingleton(messaging);
                     builder.Services.AddSingleton<IAmazonSimpleNotificationService>(_ => messaging.CreateSns());
                     builder.Services.AddSingleton<IAmazonSQS>(_ => messaging.CreateSqs());
@@ -176,6 +197,8 @@ switch (provider)
 }
 // This URL is trusted deployment configuration, never supplied by an API caller.
 var catalogUrl = builder.Configuration["Catalog:BaseUrl"] ?? "http://127.0.0.1:5081/";
+if (production is not null && !ProductionSecurity.IsHttpsEndpoint(catalogUrl))
+    throw new InvalidOperationException("O perfil de produção exige HTTPS para o catálogo.");
 var allowComposeCatalog = builder.Configuration.GetValue<bool>("Catalog:AllowComposeHttp")
     && string.Equals(catalogUrl, "http://catalog:8080/", StringComparison.Ordinal);
 if (!Uri.TryCreate(catalogUrl, UriKind.Absolute, out var catalogUri) ||
@@ -195,30 +218,71 @@ builder.Services.AddScoped<IGroupCatalog>(sp => new ObservedGroupCatalog(
 builder.Services.AddScoped<IProposalUseCases, ProposalService>();
 
 var app = builder.Build();
+production?.UseTrustedProxy(app);
 app.UseRouting();
 app.UseMiddleware<RequestTelemetryMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    var secureHost = production is not null &&
+        string.Equals(request.Host.Host, production.Host, StringComparison.OrdinalIgnoreCase);
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.CacheControl = "no-store";
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+        if (secureHost && request.IsHttps)
+            headers.StrictTransportSecurity = "max-age=31536000";
+        return Task.CompletedTask;
+    });
+    if (production is not null && (!secureHost || !request.IsHttps))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    if (context.GetEndpoint()?.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize is long maxSize)
+    {
+        if (request.ContentLength > maxSize)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            return;
+        }
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            limit.MaxRequestBodySize = maxSize;
+    }
+    await next(context);
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", version = AppTelemetry.Version, storage = provider }))
-    .AllowAnonymous();
+app.MapGet("/health", () => production is null
+    ? Results.Ok(new { status = "ok", version = AppTelemetry.Version, storage = provider })
+    : Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains("ready")
 }).AllowAnonymous();
 
-app.MapPost("/api/v1/auth/login", (LoginRequest request, ILoginUseCase login, HttpContext context) =>
+if (production is null)
 {
-    context.Response.Headers.CacheControl = "no-store";
-    context.Response.Headers.Pragma = "no-cache";
-    var result = login.Login(request.Username, request.Password);
-    return result is null
-        ? Results.Problem(statusCode: 401, title: "Credenciais inválidas.")
-        : Results.Ok(new { accessToken = result.Token, tokenType = "Bearer", expiresIn = result.ExpiresIn });
-}).AllowAnonymous().RequireRateLimiting("login");
+    app.MapPost("/api/v1/auth/login", (LoginRequest request, ILoginUseCase login, HttpContext context) =>
+    {
+        context.Response.Headers.Pragma = "no-cache";
+        var result = login.Login(request.Username, request.Password);
+        return result is null
+            ? Results.Problem(statusCode: 401, title: "Credenciais inválidas.")
+            : Results.Ok(new { accessToken = result.Token, tokenType = "Bearer", expiresIn = result.ExpiresIn });
+    }).AllowAnonymous().RequireRateLimiting("login").WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
+}
+else
+{
+    app.MapPost("/api/v1/auth/login", () => Results.NotFound()).AllowAnonymous();
+}
 
 var proposals = app.MapGroup("/api/v1/proposals");
 if (attachmentsEnabled)

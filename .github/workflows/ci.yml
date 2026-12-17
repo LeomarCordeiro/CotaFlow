@@ -25,11 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.0
         with:
+          persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
       - uses: actions/setup-dotnet@v5.0.0
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet restore CotaFlow.slnx
+      - run: dotnet restore CotaFlow.slnx -p:NuGetAuditMode=all
       - run: dotnet build CotaFlow.slnx --configuration Release --no-restore
       - run: dotnet test CotaFlow.slnx --configuration Release --no-build --verbosity normal
       - name: Apply migration twice
@@ -54,6 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.0
         with:
+          persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.6.0' || github.sha }}
       - uses: actions/setup-dotnet@v5.0.0
         with:

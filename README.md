@@ -1,6 +1,12 @@
-# CotaFlow — v1.7.0
+# CotaFlow — v1.8.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v1.8.0
+
+- Perfil de produção da API com tokens de um provedor OIDC, HTTPS obrigatório, host explícito e proxy confiável configurável.
+- Respostas privadas sem cache, cabeçalhos de proteção da interface web e auditoria de dependências .NET e npm no CI.
+- O Compose local, a SPA e o Flutter seguem usando o login de laboratório. Configuração, verificação e limites do perfil endurecido estão no [guia de produção](docs/PRODUCTION.md).
 
 ## Novidades da v1.7.0
 
@@ -255,7 +261,9 @@ Respostas do catálogo: 404/fechado → 422; contrato inválido ou erro permanen
 
 ## 8 — Segurança e limites
 
-JWT permanece de laboratório, não IdP de produção. Não registre senha, token, hash ou chave, nem exponha os serviços além de loopback. Base URL é configuração confiável, HTTP somente loopback, HTTPS permitido para serviços configurados, sem redirects; não vem dos dados de entrada. O mock não usa credenciais nem dados reais. A consulta GET não reserva grupo nem realiza operação financeira. Chamadas concorrentes com mesma chave podem repetir GET antes do commit. Uma única transação grava a proposta, a auditoria, a resposta idempotente e o evento da outbox. Circuit breaker, entrega garantida de chamadas externas, TTL e controle de quotas distribuídas estão fora do escopo atual.
+Use o JWT de laboratório em serviços restritos ao loopback. O [perfil de produção](docs/PRODUCTION.md) recebe tokens de um provedor OIDC e exige HTTPS. Mantenha senhas, tokens, hashes e chaves fora dos logs.
+
+A URL do catálogo vem da configuração do serviço. O cliente HTTP aceita HTTPS e os endereços HTTP locais permitidos pelo perfil de laboratório. Redirecionamentos ficam desativados. O mock usa dados fictícios e a consulta GET verifica apenas a disponibilidade do grupo. Chamadas concorrentes com a mesma chave podem repetir GET antes do commit. Uma única transação grava a proposta, a auditoria, a resposta idempotente e o evento da outbox. Circuit breaker, entrega garantida de chamadas externas, TTL da idempotência e controle de quotas distribuídas estão fora do escopo atual.
 
 O [ambiente Compose](docs/DELIVERY.md) conecta a API ao catálogo de demonstração pela rede interna do projeto. O modo de execução no host continua disponível.
 
