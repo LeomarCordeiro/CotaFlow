@@ -1,6 +1,11 @@
-# CotaFlow — v1.5.0
+# CotaFlow — v1.6.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
+
+## Novidades da v1.6.0
+
+- Laboratório HTTP de carga com dados sintéticos, tráfego autenticado e comparação de latência e vazão com Redis ligado e desligado.
+- Cenários de resiliência com Redis lento e parado, catálogo lento, gravações concorrentes e recuperação do PostgreSQL. [Metodologia e resultados](docs/LOAD-TESTS.md)
 
 ## Novidades da v1.5.0
 
@@ -18,7 +23,7 @@ Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórc
 - O consumo SQS confirma a mensagem após o commit. Entregas repetidas com o mesmo ID não alteram a projeção de novo. Mensagens que esgotam o limite de recebimentos seguem para a DLQ do SQS.
 - O laboratório usa LocalStack e PostgreSQL descartáveis. O schema continua na migração `0005`, e os contratos REST seguem compatíveis. [Configuração e validação de SNS/SQS](docs/MESSAGING.md)
 
-Para subir a v1.5.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
+Para subir a v1.6.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
 
 ## Executar a v1.0.0 publicada
 

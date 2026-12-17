@@ -8,7 +8,7 @@ A migração 0007 cria uma revisão compartilhada no PostgreSQL. Um trigger sobr
 
 Antes de consultar o Redis, a API lê a revisão atual no PostgreSQL. A chave inclui um UUID do banco e essa revisão. Depois da escrita, todas as instâncias deixam de usar a geração anterior. Se uma leitura atrasada gravar no Redis após o commit, usa a chave antiga. O PostgreSQL continua sendo a fonte de verdade, inclusive quando o Redis volta com chaves antigas em memória. O TTL expira essas chaves e limita espaço.
 
-Cada acerto custa uma consulta curta de revisão no PostgreSQL e evita carregar o conteúdo da consulta original. Uma alteração invalida todos os detalhes e listagens para manter a regra simples. A revisão compartilhada serializa brevemente parte das gravações. O custo dessas escolhas depende da relação entre leituras e escritas. Esta versão não inclui benchmark de desempenho.
+Cada acerto custa uma consulta curta de revisão no PostgreSQL e evita carregar o conteúdo da consulta original. Uma alteração invalida todos os detalhes e listagens para manter a regra simples. A revisão compartilhada serializa brevemente parte das gravações. O custo dessas escolhas depende da relação entre leituras e escritas. [Comparação da v1.6.0](LOAD-TESTS.md)
 
 Redis indisponível ou com erro de leitura/escrita leva a consulta ao PostgreSQL. A disponibilidade do Redis não é requisito de readiness da API. Se o PostgreSQL estiver indisponível, a API não tem como verificar a revisão atual. Use Redis dedicado ou isolado por ambiente. Ao restaurar outro banco a partir de um backup com namespace já usado, troque o namespace sob controle administrativo ou use uma instância Redis separada.
 

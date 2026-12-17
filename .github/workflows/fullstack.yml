@@ -44,6 +44,9 @@ jobs:
       - name: Validate distributed proposal cache with Redis and PostgreSQL
         shell: pwsh
         run: ./scripts/test-cache.ps1
+      - name: Validate load and resilience scenarios
+        shell: pwsh
+        run: ./scripts/test-load.ps1 -Rows 10000 -Workers 8 -OperationsPerWorker 100 -Rounds 1
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Laboratório HTTP com volume de dados, concorrência e número de rodadas configuráveis, aquecimento e relatório JSON com vazão, erros, p50, p95 e p99.
+- Comparação de consultas de propostas com Redis ativo e em acesso direto ao PostgreSQL. O laboratório mede também timeout e parada do Redis, concorrência idempotente, timeout do catálogo e recuperação após parar o PostgreSQL. [Guia de carga e resiliência](LOAD-TESTS.md)
+- A validação local mediu 34.560 consultas HTTP sem erros. A vazão mediana foi de 2.473,49 req/s sem Redis e 2.035,30 req/s com Redis. Os cenários de falha e recuperação passaram.
+
 ## 1.5.0
 
 - Cache distribuído opcional com Redis para detalhes e listagens filtradas de propostas, com TTL e métricas de acerto, falta e indisponibilidade.
