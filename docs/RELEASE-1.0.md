@@ -55,3 +55,15 @@ A infraestrutura AWS da v0.11.0 continua documentada no [guia AWS](AWS.md) como 
 No Windows com Docker Desktop e Edge, passaram o build do frontend, 12 testes do frontend, 29 testes da solução .NET e quatro cenários Playwright sobre Nginx, API, catálogo e PostgreSQL real. O teste recriou a pilha, reaplicou as migrações e confirmou que a aprovação, a rejeição e os três eventos de cada proposta permaneceram no banco. O Prometheus recebeu respostas 403 e 504, e o Tempo recebeu spans da API e do catálogo para o trace `3bb4d5e1140290ddefd0c03d319d3a96`.
 
 Os três testes Terraform com provedor simulado também passaram. A validação ocorreu inteiramente no ambiente local.
+
+## GitHub Actions e imagens no GHCR
+
+O workflow **CotaFlow Full Stack** executa os testes do frontend e o Playwright contra Docker Compose e PostgreSQL em pushes e pull requests da `main`. Na execução manual a partir da `main`, o workflow constrói a API, o catálogo e o frontend com o código da tag `v1.0.0`. O Playwright testa essas mesmas imagens antes da publicação.
+
+Após o push das três imagens, o job consulta o GHCR e compara os digests publicados. O resumo da execução mostra os resultados e o artefato `cotaflow-v1.0.0-ghcr-digests` fornece um arquivo `images.env` com as referências fixadas por digest. Com as credenciais da seção de execução local já configuradas, use esse arquivo para iniciar a pilha sem rebuild:
+
+```powershell
+docker compose --env-file images.env -f compose.yaml -f compose.fullstack.yaml up --no-build --pull always --wait
+```
+
+Para baixar pacotes privados, autentique o Docker no GHCR com uma conta que tenha acesso às imagens.

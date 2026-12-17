@@ -1,0 +1,129 @@
+name: CotaFlow Full Stack
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6.0.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Validate Compose with PostgreSQL and Playwright
+        shell: pwsh
+        run: ./scripts/test-fullstack.ps1
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: cotaflow-v1.0.0-ghcr
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE_TAG: v1.0.0
+      RELEASE_REVISION: 2592148f9d414d7bef4f9676db7e6ab615a0e1be
+    steps:
+      - uses: actions/checkout@v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6.0.0
+        with:
+          ref: refs/tags/v1.0.0
+          path: release-source
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git -C release-source rev-parse HEAD)" = "$RELEASE_REVISION"
+      - uses: actions/setup-dotnet@v5.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6.0.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: release-source/frontend/package-lock.json
+      - name: Install frontend and Chromium
+        working-directory: release-source/frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build API, catalog and web images from the tag
+        working-directory: release-source
+        run: |
+          registry_path="ghcr.io/${GITHUB_REPOSITORY,,}"
+          labels=(
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            --label "org.opencontainers.image.revision=$RELEASE_REVISION"
+            --label "org.opencontainers.image.version=$RELEASE_TAG"
+          )
+          api_image="$registry_path-api:$RELEASE_TAG"
+          catalog_image="$registry_path-catalog:$RELEASE_TAG"
+          web_image="$registry_path-web:$RELEASE_TAG"
+          docker build "${labels[@]}" --target api --tag "$api_image" .
+          docker build "${labels[@]}" --target catalog --tag "$catalog_image" .
+          docker build "${labels[@]}" --tag "$web_image" frontend
+          {
+            echo "RELEASE_API_IMAGE=$api_image"
+            echo "RELEASE_CATALOG_IMAGE=$catalog_image"
+            echo "RELEASE_WEB_IMAGE=$web_image"
+          } >> "$GITHUB_ENV"
+      - name: Validate the exact images to publish
+        shell: pwsh
+        run: |
+          ./scripts/test-fullstack.ps1 -SourceRoot ./release-source -ApiImage $env:RELEASE_API_IMAGE -CatalogImage $env:RELEASE_CATALOG_IMAGE -WebImage $env:RELEASE_WEB_IMAGE
+      - name: Publish images and verify registry digests
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          printf '### Imagens v1.0.0 verificadas no GHCR\n\n' >> "$GITHUB_STEP_SUMMARY"
+          for component in API CATALOG WEB; do
+            image_var="RELEASE_${component}_IMAGE"
+            image="${!image_var}"
+            upload="$(docker push "$image")"
+            printf '%s\n' "$upload"
+            push_digest="$(awk '/digest: sha256:/ {print $3}' <<< "$upload")"
+            remote_digest="$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ {print $2}')"
+            if [[ ! "$remote_digest" =~ ^sha256:[0-9a-f]{64}$ || "$remote_digest" != "$push_digest" ]]; then
+              echo "::error::Digest do GHCR não confere para $image"
+              exit 1
+            fi
+            printf 'Verified %s at %s\n' "$image" "$remote_digest"
+            printf -- '- %s · %s\n' "$image" "$remote_digest" >> "$GITHUB_STEP_SUMMARY"
+            printf 'COTAFLOW_%s_IMAGE=%s@%s\n' "$component" "${image%:*}" "$remote_digest" >> images.env
+          done
+      - uses: actions/upload-artifact@v6.0.0
+        with:
+          name: cotaflow-v1.0.0-ghcr-digests
+          path: images.env
+          if-no-files-found: error

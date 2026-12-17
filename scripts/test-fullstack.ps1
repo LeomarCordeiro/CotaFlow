@@ -2,10 +2,14 @@
 param(
     [int]$Port = 16190,
     [string]$BrowserChannel,
-    [switch]$VerifyMonitoring
+    [switch]$VerifyMonitoring,
+    [string]$SourceRoot = (Split-Path $PSScriptRoot),
+    [string]$ApiImage,
+    [string]$CatalogImage,
+    [string]$WebImage
 )
 $ErrorActionPreference = 'Stop'
-Set-Location (Split-Path $PSScriptRoot)
+Set-Location -LiteralPath $SourceRoot
 $root = (Get-Location).Path
 $project = "cotaflow-release-test-$([Guid]::NewGuid().ToString('N').Substring(0,12))"
 $dotnet = Join-Path $root '.tools/dotnet/dotnet.exe'
@@ -15,12 +19,21 @@ if (!(Test-Path $dotnet)) {
 $npm = (Get-Command npm.cmd,npm -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (!$npm) { throw 'Instale o npm antes de executar o teste full stack.' }
 
+$providedImages = @($ApiImage, $CatalogImage, $WebImage | Where-Object { $_ })
+if ($providedImages.Count -notin 0,3) { throw 'Informe as três imagens ou nenhuma delas.' }
+$useBuiltImages = $providedImages.Count -eq 3
+$buildOption = if ($useBuiltImages) { '--no-build' } else { '--build' }
+foreach ($image in $providedImages) {
+    docker image inspect $image | Out-Null
+    if ($LASTEXITCODE) { throw "Imagem de teste indisponível localmente: $image" }
+}
+
 if ($VerifyMonitoring -and !$env:COTAFLOW_GRAFANA_PASSWORD) { throw 'Configure a senha do Grafana local.' }
 $env:COTAFLOW_STACK_TELEMETRY = if ($VerifyMonitoring) { 'otlp' } else { 'none' }
 $env:COTAFLOW_MONITORING_VERIFY = if ($VerifyMonitoring) { '1' } else { '0' }
-$env:COTAFLOW_API_IMAGE = "${project}-api:local"
-$env:COTAFLOW_CATALOG_IMAGE = "${project}-catalog:local"
-$env:COTAFLOW_WEB_IMAGE = "${project}-web:local"
+$env:COTAFLOW_API_IMAGE = if ($useBuiltImages) { $ApiImage } else { "${project}-api:local" }
+$env:COTAFLOW_CATALOG_IMAGE = if ($useBuiltImages) { $CatalogImage } else { "${project}-catalog:local" }
+$env:COTAFLOW_WEB_IMAGE = if ($useBuiltImages) { $WebImage } else { "${project}-web:local" }
 $env:COTAFLOW_DB_PASSWORD = [Guid]::NewGuid().ToString('N')
 $env:COTAFLOW_WEB_PORT = "$Port"
 $env:COTAFLOW_E2E_URL = "http://127.0.0.1:$Port"
@@ -48,7 +61,7 @@ function Invoke-ReleaseCompose {
 $url = $env:COTAFLOW_E2E_URL
 try {
     Invoke-ReleaseCompose config --quiet
-    Invoke-ReleaseCompose up --build --detach --wait --wait-timeout 150
+    Invoke-ReleaseCompose up $buildOption --detach --wait --wait-timeout 150
     if ((Invoke-RestMethod "$url/health").storage -ne 'postgres') { throw 'A API deve usar PostgreSQL.' }
 
     Push-Location frontend
@@ -82,7 +95,9 @@ try {
     throw
 } finally {
     Invoke-ReleaseCompose down --volumes
-    foreach ($image in $env:COTAFLOW_API_IMAGE,$env:COTAFLOW_CATALOG_IMAGE,$env:COTAFLOW_WEB_IMAGE) {
-        if (docker image ls --filter "reference=$image" --format '{{.ID}}') { docker image rm $image | Out-Null }
+    if (!$useBuiltImages) {
+        foreach ($image in $env:COTAFLOW_API_IMAGE,$env:COTAFLOW_CATALOG_IMAGE,$env:COTAFLOW_WEB_IMAGE) {
+            if (docker image ls --filter "reference=$image" --format '{{.ID}}') { docker image rm $image | Out-Null }
+        }
     }
 }
