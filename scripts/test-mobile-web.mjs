@@ -28,7 +28,8 @@ try {
   }
 
   assert.equal(await signIn('senha-incorreta-de-teste'), 401);
-  await page.getByText('Usuário ou senha inválidos.').waitFor();
+  await page.locator('[id^="flt-semantic-node-"]')
+    .getByText('Usuário ou senha inválidos.', { exact: true }).waitFor();
   assert.equal(await signIn(password), 200);
   await proposal('LOAD-24').waitFor();
   await page.getByText('24 propostas', { exact: true }).waitFor();
