@@ -1,6 +1,7 @@
 param(
     [string]$BaseUrl = "http://127.0.0.1:5080",
-    [scriptblock]$PasswordProvider
+    [scriptblock]$PasswordProvider,
+    [string]$ExpectedVersion = "1.8.0"
 )
 $ErrorActionPreference = "Stop"
 function Get-LabHeaders([string]$Username) {
@@ -23,7 +24,7 @@ function Assert-HttpError([scriptblock]$Action, [int]$Expected) {
     }
 }
 $health = Invoke-RestMethod "$BaseUrl/health"
-if ($health.version -ne "1.6.0") { throw "Versão inesperada." }
+if ($health.version -ne $ExpectedVersion) { throw "Versão inesperada (esperada $ExpectedVersion)." }
 Assert-HttpError { Invoke-RestMethod "$BaseUrl/api/v1/proposals" } 401
 $op = Get-LabHeaders "operator"
 $reviewer = Get-LabHeaders "reviewer"
@@ -47,4 +48,4 @@ if ($p.status -ne "Approved") { throw "Aprovação inválida." }
 Assert-HttpError { Invoke-RestMethod "$BaseUrl/api/v1/proposals/$id/audit" -Headers $op } 403
 $history = Invoke-RestMethod "$BaseUrl/api/v1/proposals/$id/audit" -Headers $auditor
 if ($history.Count -ne 3 -or $history[-1].action -ne "Approved" -or $history[-1].actorSubject -ne "reviewer") { throw "Auditoria inconsistente." }
-Write-Host "V0.6 SMOKE OK: 401, 403, 409, replay, aprovação e 3 eventos de auditoria." -ForegroundColor Green
+Write-Host "SMOKE OK v${ExpectedVersion}: 401, 403, 409, replay, aprovação e 3 eventos de auditoria." -ForegroundColor Green

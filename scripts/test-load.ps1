@@ -99,7 +99,10 @@ try {
     }
     Invoke-LoadCompose up --build --detach --wait --wait-timeout 150
     $health = Invoke-RestMethod "$url/health"
-    if ($health.storage -ne 'postgres' -or $health.version -ne '1.6.0') { throw 'Pilha incompatível com a v1.6.0.' }
+    if ($health.status -ne 'ok' -or $health.storage -ne 'postgres' -or !$health.version) {
+        throw 'O teste de carga exige uma API saudável com versão informada e PostgreSQL.'
+    }
+    $report.apiVersion = $health.version
     $seed = Get-Content scripts/sql/load-fixtures.sql -Raw
     $seed | docker compose -p $project @composeFiles exec -T postgres psql -X -v ON_ERROR_STOP=1 -v "fixture_rows=$Rows" -U cotaflow -d cotaflow_dev
     if ($LASTEXITCODE) { throw 'Falha ao inserir dados sintéticos.' }
