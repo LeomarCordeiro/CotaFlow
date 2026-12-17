@@ -113,7 +113,17 @@ jobs:
             upload="$(docker push "$image")"
             printf '%s\n' "$upload"
             push_digest="$(awk '/digest: sha256:/ {print $3}' <<< "$upload")"
-            remote_digest="$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ {print $2}')"
+            remote_digest=""
+            # A freshly pushed tag may take a moment to become readable.
+            for delay in 0 2 4 8 16 30; do
+              sleep "$delay"
+              if manifest="$(docker buildx imagetools inspect "$image" 2>/dev/null)"; then
+                remote_digest="$(awk '/^Digest:/ {print $2}' <<< "$manifest")"
+                if [[ "$remote_digest" == "$push_digest" ]]; then
+                  break
+                fi
+              fi
+            done
             if [[ ! "$remote_digest" =~ ^sha256:[0-9a-f]{64}$ || "$remote_digest" != "$push_digest" ]]; then
               echo "::error::Digest do GHCR não confere para $image"
               exit 1
