@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Threading.RateLimiting;
 using Amazon.SimpleNotificationService;
+using Amazon.S3;
 using Amazon.SQS;
 using CotaFlow.Api;
 using CotaFlow.Application;
@@ -71,6 +72,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("Operate", p => p.RequireAuthenticatedUser().RequireRole("Operator"));
     options.AddPolicy("Review", p => p.RequireAuthenticatedUser().RequireRole("Reviewer"));
     options.AddPolicy("Audit", p => p.RequireAuthenticatedUser().RequireRole("Auditor"));
+    options.AddPolicy("ReadAttachmentContent", p => p.RequireAuthenticatedUser().RequireRole("Operator", "Reviewer"));
 });
 builder.Services.AddRateLimiter(options =>
 {
@@ -88,6 +90,18 @@ builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
 builder.Services.AddScoped<ILoginUseCase, LoginService>();
 
 var provider = (builder.Configuration["Storage:Provider"] ?? "memory").Trim().ToLowerInvariant();
+var attachmentsEnabled = builder.Configuration.GetValue<bool>("Attachments:Enabled");
+if (attachmentsEnabled)
+{
+    var s3 = builder.Configuration.GetSection("Attachments:S3").Get<S3AttachmentSettings>() ?? new();
+    if (provider != "postgres" || !s3.IsValid())
+        throw new InvalidOperationException("Anexos exigem PostgreSQL e configuração S3 válida.");
+    builder.Services.AddSingleton(s3);
+    builder.Services.AddSingleton<IAmazonS3>(_ => s3.CreateClient());
+    builder.Services.AddSingleton<IAttachmentObjectStore, S3AttachmentObjectStore>();
+    builder.Services.AddSingleton<IProposalAttachmentRepository, PostgresProposalAttachments>();
+    builder.Services.AddScoped<ProposalAttachmentService>();
+}
 var healthChecks = builder.Services.AddHealthChecks();
 switch (provider)
 {
@@ -190,6 +204,8 @@ app.MapPost("/api/v1/auth/login", (LoginRequest request, ILoginUseCase login, Ht
 }).AllowAnonymous().RequireRateLimiting("login");
 
 var proposals = app.MapGroup("/api/v1/proposals");
+if (attachmentsEnabled)
+    proposals.MapProposalAttachments();
 
 proposals.MapPost("/", async (CreateProposalRequest request, IProposalUseCases service, HttpContext context, CancellationToken ct) =>
 {

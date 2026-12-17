@@ -4,6 +4,7 @@
     <PackageReference Include="Npgsql" Version="10.0.4" />
     <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0.2" />
     <PackageReference Include="AWSSDK.SQS" Version="4.1.0.2" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100" />
     <ProjectReference Include="../CotaFlow.Domain/CotaFlow.Domain.csproj" />
     <ProjectReference Include="../CotaFlow.Application/CotaFlow.Application.csproj" />
   </ItemGroup>

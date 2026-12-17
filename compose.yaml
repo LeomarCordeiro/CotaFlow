@@ -40,7 +40,7 @@ services:
       retries: 20
 
   api:
-    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.3.0}
+    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.4.0}
     build:
       context: .
       target: api
@@ -53,6 +53,10 @@ services:
       - "127.0.0.1:${COTAFLOW_API_PORT:-5080}:8080"
     environment:
       Storage__Provider: postgres
+      Attachments__Enabled: ${COTAFLOW_ATTACHMENTS_ENABLED:-false}
+      Attachments__S3__Bucket: ${COTAFLOW_ATTACHMENTS_BUCKET:-}
+      Attachments__S3__Region: ${COTAFLOW_ATTACHMENTS_REGION:-us-east-1}
+      Attachments__S3__ServiceUrl: ${COTAFLOW_ATTACHMENTS_SERVICE_URL:-}
       Outbox__Enabled: ${COTAFLOW_OUTBOX_ENABLED:-true}
       Outbox__Transport: ${COTAFLOW_OUTBOX_TRANSPORT:-postgres}
       Outbox__Aws__Region: ${COTAFLOW_OUTBOX_AWS_REGION:-us-east-1}

@@ -38,7 +38,7 @@ jobs:
       - name: Validate Compose with PostgreSQL and Playwright
         shell: pwsh
         run: ./scripts/test-fullstack.ps1 -VerifyOutbox
-      - name: Validate SNS, SQS and dead-letter redrive in LocalStack
+      - name: Validate SNS, SQS, dead-letter redrive and S3 attachments in LocalStack
         shell: pwsh
         run: ./scripts/test-messaging.ps1
 

@@ -7,7 +7,7 @@ namespace CotaFlow.Observability;
 public static class AppTelemetry
 {
     public const string Name = "CotaFlow";
-    public const string Version = "1.3.0";
+    public const string Version = "1.4.0";
     public static readonly ActivitySource Activities = new(Name, Version);
     private static readonly Meter Meter = new(Name, Version);
 

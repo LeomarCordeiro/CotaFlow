@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Rotas REST para envio, listagem, download e auditoria de anexos PDF de propostas por papel.
+- Adaptador S3 para conteúdo e migração 0006 para metadados, reservas idempotentes e trilha de auditoria no PostgreSQL.
+- Upload recuperável após falha entre S3 e PostgreSQL, com chave de objeto estável e verificação de integridade. [Guia de anexos](ATTACHMENTS.md)
+- Validação no Windows com build Release sem avisos, 31 testes .NET, 8 testes PostgreSQL, 2 integrações no LocalStack e 4 cenários Playwright. A migração 0006 foi reaplicada no banco descartável.
+
 ## 1.3.0
 
 - Transporte SNS/SQS opcional, com publicação pela outbox, deduplicação por `event_id` e confirmação SQS após o commit da inbox e da projeção.

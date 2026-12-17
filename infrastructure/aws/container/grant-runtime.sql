@@ -20,6 +20,9 @@ GRANT UPDATE (consumed_at, attempts, available_at, dead_at, last_error) ON cotaf
 GRANT SELECT (event_id), INSERT ON cotaflow.proposal_event_inbox TO cotaflow_app;
 GRANT SELECT, INSERT ON cotaflow.proposal_event_projection TO cotaflow_app;
 GRANT UPDATE (proposal_version, event_id, event_type, occurred_at) ON cotaflow.proposal_event_projection TO cotaflow_app;
+GRANT SELECT, INSERT ON cotaflow.proposal_attachments, cotaflow.proposal_attachment_audit TO cotaflow_app;
+GRANT UPDATE (completed_at) ON cotaflow.proposal_attachments TO cotaflow_app;
+GRANT USAGE ON SEQUENCE cotaflow.proposal_attachment_audit_id_seq TO cotaflow_app;
 COMMIT;
 
 \unset runtime_password

@@ -22,7 +22,7 @@ function Read-LabPort([string]$Container, [int]$ContainerPort) {
 }
 
 try {
-    Invoke-LabDocker run --detach --name $broker -p '127.0.0.1::4566' -e 'SERVICES=sns,sqs' -e SQS_ENDPOINT_STRATEGY=dynamic -e DISABLE_EVENTS=1 localstack/localstack:4.14.0 | Out-Null
+    Invoke-LabDocker run --detach --name $broker -p '127.0.0.1::4566' -e 'SERVICES=sns,sqs,s3' -e SQS_ENDPOINT_STRATEGY=dynamic -e DISABLE_EVENTS=1 localstack/localstack:4.14.0 | Out-Null
     $migrationMount = "type=bind,src=$(Join-Path $PWD 'migrations'),dst=/migrations,readonly"
     Invoke-LabDocker run --detach --name $postgres -p '127.0.0.1::5432' -e "POSTGRES_DB=$database" -e POSTGRES_USER=cotaflow_lab -e POSTGRES_PASSWORD --mount $migrationMount postgres:18 | Out-Null
     $brokerPort = Read-LabPort $broker 4566
@@ -32,7 +32,8 @@ try {
     do {
         try {
             $health = Invoke-RestMethod "$env:COTAFLOW_LOCALSTACK_URL/_localstack/health" -TimeoutSec 2
-            if ($health.services.sns -in 'available','running' -and $health.services.sqs -in 'available','running') {
+            if ($health.services.sns -in 'available','running' -and $health.services.sqs -in 'available','running' -and
+                $health.services.s3 -in 'available','running') {
                 docker exec $postgres pg_isready -h 127.0.0.1 -U cotaflow_lab -d $database | Out-Null
                 if (!$LASTEXITCODE) { break }
             }
@@ -40,8 +41,12 @@ try {
         if ([DateTime]::UtcNow -ge $deadline) { throw 'LocalStack ou PostgreSQL não ficou disponível.' }
         Start-Sleep -Seconds 1
     } while ($true)
-    Get-ChildItem migrations -Filter '*.sql' | Where-Object Name -Match '^\d{4}_' | Sort-Object Name | ForEach-Object {
-        Invoke-LabDocker exec $postgres psql -X -v ON_ERROR_STOP=1 -U cotaflow_lab -d $database -f "/migrations/$($_.Name)" | Out-Null
+    $migrations = Get-ChildItem migrations -Filter '*.sql' | Where-Object Name -Match '^\d{4}_' | Sort-Object Name
+    foreach ($pass in 1..2) {
+        foreach ($migration in $migrations) {
+            Invoke-LabDocker exec $postgres psql -X -v ON_ERROR_STOP=1 -U cotaflow_lab -d $database -f "/migrations/$($migration.Name)" | Out-Null
+        }
+        Write-Host "Migrações do laboratório aplicadas. Passagem $pass."
     }
     $env:COTAFLOW_TEST_DATABASE_URL = "Host=127.0.0.1;Port=$databasePort;Database=$database;Username=cotaflow_lab;Password=$env:POSTGRES_PASSWORD"
     if ($IncludePostgres) {
@@ -49,7 +54,7 @@ try {
         if ($LASTEXITCODE) { throw 'Falha nos testes de entrega PostgreSQL.' }
     }
     & $dotnet test tests/CotaFlow.MessagingTests -c Release --artifacts-path .local/messaging-aws --nologo
-    if ($LASTEXITCODE) { throw 'Falha no teste SNS/SQS em LocalStack.' }
+    if ($LASTEXITCODE) { throw 'Falha nos testes SNS/SQS ou S3 em LocalStack.' }
 } finally {
     foreach ($container in $broker,$postgres) {
         if (docker ps -a --filter "name=^$container$" --format '{{.Names}}') { docker rm --force --volumes $container | Out-Null }
