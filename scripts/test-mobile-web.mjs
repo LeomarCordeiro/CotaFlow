@@ -11,10 +11,13 @@ const browser = await chromium.launch(process.platform === 'win32' ? { channel: 
 const page = await browser.newPage({ viewport: { width: 428, height: 900 } });
 try {
   page.setDefaultTimeout(15000);
-  await page.goto(`http://127.0.0.1:${port}`);
-  const accessibility = page.locator('flt-semantics-placeholder');
-  await accessibility.waitFor({ state: 'attached' });
-  await accessibility.evaluate(element => element.click());
+  async function openLogin() {
+    await page.goto(`http://127.0.0.1:${port}`);
+    const accessibility = page.locator('flt-semantics-placeholder');
+    await accessibility.waitFor({ state: 'attached' });
+    await accessibility.evaluate(element => element.click());
+  }
+  await openLogin();
   const proposal = code => page.getByRole('button', { name: new RegExp(code) })
     .or(page.locator(`[aria-label*="${code}"]`))
     .or(page.getByText(code, { exact: true })).first();
@@ -22,7 +25,6 @@ try {
   async function signIn(secret) {
     for (const [field, value] of [['Usuário', 'auditor'], ['Senha', secret]]) {
       await page.getByRole('textbox', { name: field, exact: true }).click();
-      await page.keyboard.press('Control+A');
       await page.keyboard.type(value);
     }
     const response = page.waitForResponse(res => res.url().endsWith('/api/v1/auth/login'));
@@ -33,6 +35,7 @@ try {
   assert.equal(await signIn('senha-incorreta-de-teste'), 401);
   await page.locator('[id^="flt-semantic-node-"]')
     .getByText('Usuário ou senha inválidos.', { exact: true }).waitFor();
+  await openLogin();
   assert.equal(await signIn(password), 200);
   await proposal('LOAD-24').waitFor();
   await page.getByText('24 propostas', { exact: true }).waitFor();
@@ -55,10 +58,6 @@ try {
   await page.getByRole('button', { name: 'Sair' }).click();
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
   console.log('FLUTTER WEB OK: login 401/200, listagem, paginação, filtro, detalhe e logout com a API local.');
-} catch (error) {
-  const snapshot = await page.locator('body').ariaSnapshot();
-  console.error(snapshot.replaceAll(password, '[redigido]'));
-  throw error;
 } finally {
   await browser.close();
 }
