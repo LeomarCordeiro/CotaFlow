@@ -1,12 +1,14 @@
-# Run in a separate PowerShell process with the Android emulator already running, or use -Web.
+# Run in a separate PowerShell process with the Android emulator already running, or use -Web or -Rest.
 param(
     [string]$DeviceId = 'emulator-5554',
     [ValidateSet('10.0.2.2','127.0.0.1')][string]$DeviceHost = '10.0.2.2',
     [ValidateRange(1024,65535)][int]$Port = 16276,
     [ValidateRange(1024,65535)][int]$WebPort = 16277,
-    [switch]$Web
+    [switch]$Web,
+    [switch]$Rest
 )
 $ErrorActionPreference = 'Stop'
+if ($Web -and $Rest) { throw 'Use apenas uma opção de teste.' }
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $root = (Get-Location).Path
 $project = "cotaflow-mobile-test-$([Guid]::NewGuid().ToString('N').Substring(0,12))"
@@ -63,6 +65,20 @@ try {
         if ($LASTEXITCODE) { throw 'Falha no teste Flutter web com a API local.' }
         return
     }
+    if ($Rest) {
+        $env:COTAFLOW_TEST_API_PORT = "$Port"
+        $env:COTAFLOW_TEST_AUDITOR_PASSWORD = $credentials['Auditor']
+        $dartName = if ($IsWindows) { 'dart.bat' } else { 'dart' }
+        $dart = Join-Path (Split-Path $flutter) $dartName
+        Push-Location -LiteralPath (Join-Path $root 'mobile')
+        try {
+            & $dart run tool/check_live_api.dart
+            if ($LASTEXITCODE) { throw 'Falha na integração REST do Flutter.' }
+        } finally {
+            Pop-Location
+        }
+        return
+    }
     @{
         COTAFLOW_API_URL = "http://${DeviceHost}:$Port"
         COTAFLOW_TEST_AUDITOR_PASSWORD = $credentials['Auditor']
@@ -76,7 +92,7 @@ try {
         Pop-Location
     }
 } finally {
-    Remove-Item Env:COTAFLOW_TEST_AUDITOR_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:COTAFLOW_TEST_AUDITOR_PASSWORD,Env:COTAFLOW_TEST_API_PORT -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $defines -ErrorAction SilentlyContinue
     Invoke-MobileCompose down --volumes
     foreach ($image in $env:COTAFLOW_API_IMAGE,$env:COTAFLOW_CATALOG_IMAGE) {

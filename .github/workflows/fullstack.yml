@@ -61,11 +61,6 @@ jobs:
       - uses: actions/setup-dotnet@v5.0.0
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v6.0.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - name: Install Flutter 3.50.3
         run: |
           archive="$RUNNER_TEMP/flutter.tar.xz"
@@ -82,14 +77,9 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub
           flutter build web --no-pub --no-web-resources-cdn
-      - name: Install Chromium for Flutter smoke
-        working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-      - name: Validate Flutter login and queries with the local API
+      - name: Validate Flutter REST adapter with the local API
         shell: pwsh
-        run: ./scripts/test-mobile.ps1 -Web
+        run: ./scripts/test-mobile.ps1 -Rest
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

@@ -46,7 +46,7 @@ pwsh -NoProfile -File scripts/test-mobile.ps1 -DeviceId emulator-5554
 
 O teste no emulador sobe uma API, um PostgreSQL e contas descartáveis em um projeto Docker isolado. Ele verifica login inválido e válido, paginação, filtro, detalhe e logout. Os dados de teste são sintéticos. O script remove os recursos temporários ao encerrar.
 
-No Windows, também é possível executar o fluxo pelo Microsoft Edge após compilar a prévia web e instalar as dependências do Playwright do repositório. O GitHub Actions usa Chromium no Linux para o mesmo teste, além da análise, dos testes Flutter e do build web.
+No Windows, também é possível executar o fluxo pelo Microsoft Edge após compilar a prévia web e instalar o Playwright. O GitHub Actions executa a análise, os testes Flutter de interface, o build web e a integração do adaptador Dart com a API real via `scripts/test-mobile.ps1 -Rest`.
 
 ```powershell
 npm.cmd --prefix frontend ci
