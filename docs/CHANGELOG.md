@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Eventos de domínio para criação, submissão, aprovação e rejeição de propostas.
+- Migração 0004 e outbox PostgreSQL na mesma transação de proposta, auditoria e idempotência. Replays e operações concorrentes preservam a unicidade por proposta e versão.
+- Docker Compose, script local, pipeline e scripts de migração do container AWS atualizados para o novo schema. O adaptador em memória continua disponível para demonstrações e testes.
+- Validação no Windows com build Release sem avisos, 31 testes .NET, 5 testes com PostgreSQL 18, 12 testes de frontend e 4 cenários Playwright no Edge. A reaplicação das migrações e a persistência das decisões e da auditoria após recriar a pilha foram verificadas.
+- O [guia da outbox](OUTBOX.md) descreve os limites de entrega e as verificações locais.
+
 ## 1.0.0
 
 - Overlay Docker Compose para executar frontend, API, catálogo, migrações e PostgreSQL em uma pilha. Nginx serve a SPA e encaminha a API na mesma origem local.

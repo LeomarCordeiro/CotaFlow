@@ -13,6 +13,7 @@ GRANT USAGE ON SCHEMA cotaflow TO cotaflow_app;
 GRANT SELECT ON cotaflow.schema_migrations TO cotaflow_app;
 GRANT SELECT, INSERT, UPDATE ON cotaflow.proposals TO cotaflow_app;
 GRANT SELECT, INSERT ON cotaflow.proposal_audit, cotaflow.idempotency_records TO cotaflow_app;
+GRANT INSERT ON cotaflow.proposal_outbox TO cotaflow_app;
 COMMIT;
 
 \unset runtime_password

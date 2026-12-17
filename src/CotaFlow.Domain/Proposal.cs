@@ -23,10 +23,11 @@ public sealed class Proposal
     public DateTimeOffset CreatedAt { get; }
     public DateTimeOffset UpdatedAt { get; }
     public long Version { get; }
+    public ProposalEvent? Change { get; }
 
     private Proposal(Guid id, string groupCode, string applicantCode,
         ProposalStatus status, string? rejectionReason,
-        DateTimeOffset createdAt, DateTimeOffset updatedAt, long version)
+        DateTimeOffset createdAt, DateTimeOffset updatedAt, long version, ProposalEventKind? eventKind = null)
     {
         Id = id;
         GroupCode = groupCode;
@@ -36,13 +37,16 @@ public sealed class Proposal
         CreatedAt = createdAt;
         UpdatedAt = updatedAt;
         Version = version;
+        Change = eventKind is { } kind
+            ? new ProposalEvent(Guid.NewGuid(), id, version, kind, updatedAt)
+            : null;
     }
 
     public static Proposal Create(string? groupCode, string? applicantCode,
         DateTimeOffset now) =>
         new(Guid.NewGuid(), NormalizeCode(groupCode, "groupCode"),
             NormalizeCode(applicantCode, "applicantCode"),
-            ProposalStatus.Draft, null, now, now, 1);
+            ProposalStatus.Draft, null, now, now, 1, ProposalEventKind.Created);
 
     // Reconstitute an existing aggregate; never create a new identity when reading storage.
     public static Proposal Rehydrate(Guid id, string groupCode, string applicantCode,
@@ -67,10 +71,10 @@ public sealed class Proposal
     }
 
     public Proposal Submit(DateTimeOffset now) =>
-        Transition(ProposalStatus.Draft, ProposalStatus.Submitted, null, now);
+        Transition(ProposalStatus.Draft, ProposalStatus.Submitted, null, now, ProposalEventKind.Submitted);
 
     public Proposal Approve(DateTimeOffset now) =>
-        Transition(ProposalStatus.Submitted, ProposalStatus.Approved, null, now);
+        Transition(ProposalStatus.Submitted, ProposalStatus.Approved, null, now, ProposalEventKind.Approved);
 
     public Proposal Reject(string? reason, DateTimeOffset now)
     {
@@ -79,18 +83,18 @@ public sealed class Proposal
             throw new DomainException(DomainError.Validation,
                 "Informe um motivo de rejeição com 1 a 240 caracteres.");
 
-        return Transition(ProposalStatus.Submitted, ProposalStatus.Rejected, reason, now);
+        return Transition(ProposalStatus.Submitted, ProposalStatus.Rejected, reason, now, ProposalEventKind.Rejected);
     }
 
     private Proposal Transition(ProposalStatus expected, ProposalStatus next,
-        string? reason, DateTimeOffset now)
+        string? reason, DateTimeOffset now, ProposalEventKind eventKind)
     {
         if (Status != expected)
             throw new DomainException(DomainError.InvalidTransition,
                 $"Não é possível passar de {Status} para {next}.");
 
         return new(Id, GroupCode, ApplicantCode, next, reason, CreatedAt,
-            now < UpdatedAt ? UpdatedAt : now, checked(Version + 1));
+            now < UpdatedAt ? UpdatedAt : now, checked(Version + 1), eventKind);
     }
 
     private static bool IsCanonicalCode(string? value) =>

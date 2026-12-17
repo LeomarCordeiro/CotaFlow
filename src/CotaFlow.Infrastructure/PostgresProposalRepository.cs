@@ -45,6 +45,7 @@ public sealed class PostgresProposalRepository(NpgsqlDataSource dataSource) : IP
 
         audit.ValidateFor(expected, next);
         if (audit.ActorSubject != command.Subject) throw new ArgumentException("Ator incompatível.");
+        var change = next.Change ?? throw new ArgumentException("Proposta sem evento de alteração.", nameof(next));
         if (expected is null)
             await InsertProposalAsync(connection, transaction, next, ct);
         else if (!await UpdateProposalAsync(connection, transaction, expected, next, ct))
@@ -64,8 +65,33 @@ public sealed class PostgresProposalRepository(NpgsqlDataSource dataSource) : IP
             record.Parameters.AddWithValue("result", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(snapshot));
             await record.ExecuteNonQueryAsync(ct);
         }
+        await InsertOutboxEventAsync(connection, transaction, change, ct);
         await transaction.CommitAsync(ct);
         return new CommandResult(snapshot, false);
+    }
+
+    private static async Task InsertOutboxEventAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        ProposalEvent change, CancellationToken ct)
+    {
+        var eventType = change.Kind switch
+        {
+            ProposalEventKind.Created => "proposal.created",
+            ProposalEventKind.Submitted => "proposal.submitted",
+            ProposalEventKind.Approved => "proposal.approved",
+            ProposalEventKind.Rejected => "proposal.rejected",
+            _ => throw new ArgumentOutOfRangeException(nameof(change))
+        };
+        await using var insert = new NpgsqlCommand("""
+            INSERT INTO cotaflow.proposal_outbox
+                (event_id, proposal_id, proposal_version, event_type, occurred_at)
+            VALUES (@event_id, @proposal_id, @version, @type, @occurred_at)
+            """, connection, transaction);
+        insert.Parameters.AddWithValue("event_id", NpgsqlDbType.Uuid, change.Id);
+        insert.Parameters.AddWithValue("proposal_id", NpgsqlDbType.Uuid, change.ProposalId);
+        insert.Parameters.AddWithValue("version", NpgsqlDbType.Bigint, change.ProposalVersion);
+        insert.Parameters.AddWithValue("type", NpgsqlDbType.Text, eventType);
+        insert.Parameters.AddWithValue("occurred_at", NpgsqlDbType.TimestampTz, change.OccurredAt.ToUniversalTime());
+        await insert.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<CommandResult?> FindReplayCoreAsync(NpgsqlConnection connection,

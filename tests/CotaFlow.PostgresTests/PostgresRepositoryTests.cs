@@ -61,6 +61,8 @@ public sealed class PostgresRepositoryTests
                 e => Assert.Equal(AuditAction.Created, e.Action),
                 e => Assert.Equal(AuditAction.Submitted, e.Action),
                 e => { Assert.Equal(AuditAction.Approved, e.Action); Assert.Equal("reviewer", e.ActorSubject); });
+            Assert.Equal([(1L, "proposal.created"), (2L, "proposal.submitted"), (3L, "proposal.approved")],
+                (await ReadOutboxAsync(source, id)).Select(e => (e.Version, e.Type)));
 
             var page = await repo.ListAsync(ProposalStatus.Approved, 1, 100, Ct);
             Assert.True(page.Total >= 1);
@@ -91,6 +93,8 @@ public sealed class PostgresRepositoryTests
             Assert.NotNull(read);
             Assert.Equal(ProposalStatus.Rejected, read.Status);
             Assert.Equal("Documento fictício pendente", read.RejectionReason);
+            Assert.Equal([(1L, "proposal.created"), (2L, "proposal.submitted"), (3L, "proposal.rejected")],
+                (await ReadOutboxAsync(source, id)).Select(e => (e.Version, e.Type)));
 
             // The database must reject inconsistent state even if SQL bypasses the domain.
             await using var invalid = source.CreateCommand(
@@ -127,8 +131,54 @@ public sealed class PostgresRepositoryTests
             Assert.Equal(ProposalStatus.Draft, read.Status);
             Assert.Equal(1L, read.Version);
             Assert.Single(await repo.ReadAuditAsync(p.Id, Ct));
+            Assert.Equal("proposal.created", Assert.Single(await ReadOutboxAsync(source, p.Id)).Type);
         }
         finally { await DeleteOwnRowAsync(source, p.Id); }
+    }
+
+    [Fact]
+    public async Task Outbox_insert_failure_rolls_back_proposal_audit_and_idempotency()
+    {
+        await using var source = NpgsqlDataSource.Create(RequireDedicatedTestDatabase());
+        var repo = new PostgresProposalRepository(source);
+        var service = new ProposalService(repo, TimeProvider.System, new OpenCatalog());
+        var result = await service.CreateAsync(Operator, Guid.NewGuid(), "G1", "CAND-OUTBOX", Ct);
+        var proposal = result.Proposal;
+        try
+        {
+            var createdId = Assert.Single(await ReadOutboxAsync(source, proposal.Id)).Id;
+            var next = proposal.Submit(DateTimeOffset.UtcNow);
+            var blockerId = Guid.NewGuid();
+            await using var insert = source.CreateCommand("""
+                INSERT INTO cotaflow.proposal_outbox
+                    (event_id, proposal_id, proposal_version, event_type, occurred_at)
+                VALUES (@event, @id, 2, 'proposal.submitted', now())
+                """);
+            insert.Parameters.AddWithValue("event", NpgsqlDbType.Uuid, blockerId);
+            insert.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, proposal.Id);
+            await insert.ExecuteNonQueryAsync(Ct);
+
+            var command = CommandIdentity.Create(Operator, Guid.NewGuid(), "submit", proposal.Id.ToString());
+            var audit = ProposalAuditEntry.For(Operator, proposal, next);
+            var error = await Assert.ThrowsAsync<PostgresException>(() =>
+                repo.CommitAsync(command, proposal, next, audit, Ct));
+            Assert.Equal(PostgresErrorCodes.UniqueViolation, error.SqlState);
+            Assert.Equal("proposal_outbox_version_unique", error.ConstraintName);
+            Assert.Equal(ProposalStatus.Draft, (await repo.FindAsync(proposal.Id, Ct))?.Status);
+            Assert.Single(await repo.ReadAuditAsync(proposal.Id, Ct));
+            Assert.Null(await repo.FindReplayAsync(command, Ct));
+            Assert.Equal([createdId, blockerId],
+                (await ReadOutboxAsync(source, proposal.Id)).Select(e => e.Id));
+
+            await using var delete = source.CreateCommand("DELETE FROM cotaflow.proposal_outbox WHERE event_id = @event");
+            delete.Parameters.AddWithValue("event", NpgsqlDbType.Uuid, blockerId);
+            Assert.Equal(1, await delete.ExecuteNonQueryAsync(Ct));
+            await repo.CommitAsync(command, proposal, next, audit, Ct);
+            Assert.NotNull(await repo.FindReplayAsync(command, Ct));
+            Assert.Equal([createdId, next.Change!.Id],
+                (await ReadOutboxAsync(source, proposal.Id)).Select(e => e.Id));
+        }
+        finally { await DeleteOwnRowAsync(source, proposal.Id); }
     }
 
     [Fact]
@@ -165,8 +215,29 @@ public sealed class PostgresRepositoryTests
             var replayA = await repo.FindReplayAsync(a, Ct);
             var replayB = await repo.FindReplayAsync(b, Ct);
             Assert.True((replayA is null) != (replayB is null));
+            Assert.Equal([(1L, "proposal.created"), (2L, "proposal.submitted")],
+                (await ReadOutboxAsync(source, id)).Select(e => (e.Version, e.Type)));
         }
         finally { await DeleteOwnRowAsync(source, id); }
+    }
+
+    private static async Task<List<(Guid Id, long Version, string Type)>> ReadOutboxAsync(
+        NpgsqlDataSource source, Guid id)
+    {
+        await using var query = source.CreateCommand("""
+            SELECT event_id, proposal_version, event_type, schema_version, published_at
+            FROM cotaflow.proposal_outbox WHERE proposal_id = @id ORDER BY proposal_version
+            """);
+        query.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
+        await using var reader = await query.ExecuteReaderAsync(Ct);
+        var events = new List<(Guid Id, long Version, string Type)>();
+        while (await reader.ReadAsync(Ct))
+        {
+            Assert.Equal((short)1, reader.GetInt16(3));
+            Assert.True(reader.IsDBNull(4));
+            events.Add((reader.GetGuid(0), reader.GetInt64(1), reader.GetString(2)));
+        }
+        return events;
     }
 
     private static string RequireDedicatedTestDatabase()
@@ -186,6 +257,9 @@ public sealed class PostgresRepositoryTests
         // Only rows created by this test run are deleted. Never truncate the database.
         await using var connection = await source.OpenConnectionAsync(Ct);
         await using var tx = await connection.BeginTransactionAsync(Ct);
+        await using var outbox = new NpgsqlCommand("DELETE FROM cotaflow.proposal_outbox WHERE proposal_id = @id", connection, tx);
+        outbox.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
+        await outbox.ExecuteNonQueryAsync(Ct);
         await using var idempotency = new NpgsqlCommand("DELETE FROM cotaflow.idempotency_records WHERE proposal_id = @id", connection, tx);
         idempotency.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, id);
         await idempotency.ExecuteNonQueryAsync(Ct);

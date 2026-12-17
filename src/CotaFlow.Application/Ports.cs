@@ -14,7 +14,8 @@ public interface IProposalUseCases
     Task<IReadOnlyList<ProposalAuditEntry>> GetAuditAsync(OperationActor actor, Guid id, CancellationToken ct);
 }
 
-// Mutation + audit + idempotency result are one atomic unit of work.
+// Mutation, audit and idempotency result are one atomic unit of work.
+// The PostgreSQL adapter also records the aggregate's change in its durable outbox.
 public interface IProposalRepository
 {
     Task<CommandResult?> FindReplayAsync(CommandIdentity command, CancellationToken ct);

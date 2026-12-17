@@ -1,8 +1,16 @@
-# CotaFlow — v1.0.0
+# CotaFlow — v1.1.0
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
 
-## Executar a v1.0.0
+## Novidades da v1.1.0
+
+- A API registra eventos de criação, submissão, aprovação e rejeição na outbox do PostgreSQL. Proposta, auditoria, resposta idempotente e evento são gravados na mesma transação.
+- A migração `0004` é aplicada pelo Docker Compose e pelo script de migração. A API exige esse schema ao usar PostgreSQL. As rotas, os formatos das respostas e o frontend v1.0.0 seguem compatíveis.
+- Os eventos ficam pendentes até a etapa de publicação. O [guia da outbox](docs/OUTBOX.md) descreve a estrutura dos eventos, as garantias e a validação local.
+
+Para subir a v1.1.0 a partir do código deste checkout, configure as credenciais de laboratório no mesmo terminal e execute `docker compose -f compose.yaml -f compose.fullstack.yaml up --build --wait`. O endpoint `/health` informa a versão do backend. [Configuração das credenciais](docs/RELEASE-1.0.md#execução-local)
+
+## Executar a v1.0.0 publicada
 
 O [guia da release full stack](docs/RELEASE-1.0.md) traz os comandos para subir frontend, API, catálogo e PostgreSQL juntos, criar as contas de laboratório e validar o fluxo. A aplicação usa uma única origem local por padrão em [127.0.0.1:5173](http://127.0.0.1:5173).
 
@@ -107,7 +115,7 @@ Preserve os bancos dedicados cotaflow_dev e cotaflow_test. Se ainda não existem
 .\scripts\migrate.ps1 -Database cotaflow_test
 ```
 
-O script aplica 0001, 0002 e 0003; repetir é seguro no schema de laboratório versionado. Se a política restringe scripts, execute psql -v ON_ERROR_STOP=1 -f para cada arquivo na ordem, indicando o banco dedicado.
+O script aplica as migrações 0001 a 0004. A reaplicação usa o histórico do schema e é segura no banco dedicado. Se a política restringe scripts, execute `psql -v ON_ERROR_STOP=1 -f` para cada arquivo na ordem, indicando o banco dedicado.
 
 ```powershell
 $secret = Read-Host "Connection string cotaflow_test" -AsSecureString
@@ -227,7 +235,7 @@ Respostas do catálogo: 404/fechado → 422; contrato inválido ou erro permanen
 
 ## 8 — Segurança e limites
 
-JWT permanece de laboratório, não IdP de produção. Não registre senha, token, hash ou chave, nem exponha os serviços além de loopback. Base URL é configuração confiável, HTTP somente loopback, HTTPS permitido para serviços configurados, sem redirects; não vem dos dados de entrada. O mock não usa credenciais nem dados reais. A consulta GET não reserva grupo nem realiza operação financeira. Chamadas concorrentes com mesma chave podem repetir GET antes do commit, mas só uma grava a proposta, auditoria e resposta. Não há circuit breaker, outbox/eventos distribuídos, entrega garantida de chamadas externas, TTL ou controle de quotas distribuídas nesta versão.
+JWT permanece de laboratório, não IdP de produção. Não registre senha, token, hash ou chave, nem exponha os serviços além de loopback. Base URL é configuração confiável, HTTP somente loopback, HTTPS permitido para serviços configurados, sem redirects; não vem dos dados de entrada. O mock não usa credenciais nem dados reais. A consulta GET não reserva grupo nem realiza operação financeira. Chamadas concorrentes com mesma chave podem repetir GET antes do commit. Uma única transação grava a proposta, a auditoria, a resposta idempotente e o evento da outbox. Circuit breaker, entrega garantida de chamadas externas, TTL e controle de quotas distribuídas estão fora do escopo atual.
 
 O [ambiente Compose](docs/DELIVERY.md) conecta a API ao catálogo de demonstração pela rede interna do projeto. O modo de execução no host continua disponível.
 
@@ -260,7 +268,7 @@ A v0.5.0 passou na validação local de build, testes, migrações, smokes, benc
 
 ## 11 — Frontend independente
 
-O **CotaFlow Web v1.0.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. O contrato da API C#/.NET continua na v0.6.0.
+O **CotaFlow Web v1.0.0** é uma SPA em `frontend/`, com React, Vite e TypeScript. Ela usa a API CotaFlow para login, consulta paginada, gestão de propostas e auditoria. A outbox da API v1.1.0 é interna ao backend e preserva o contrato REST.
 
 Inicie a API com o [Compose na porta 15082](docs/DELIVERY.md#executar-no-windows). Use Node.js 22.22.2+ na linha 22, 24.15.0+ na linha 24, ou 26+. Em outro terminal, a partir da raiz do repositório, execute:
 

@@ -26,7 +26,7 @@ services:
     volumes:
       - ./migrations:/migrations:ro
     entrypoint: ["/bin/sh", "-ec"]
-    command: ["for file in /migrations/000[123]_*.sql; do psql -X -w -v ON_ERROR_STOP=1 -f \"$$file\"; done"]
+    command: ["for file in /migrations/[0-9][0-9][0-9][0-9]_*.sql; do psql -X -w -v ON_ERROR_STOP=1 -f \"$$file\"; done"]
 
   catalog:
     image: ${COTAFLOW_CATALOG_IMAGE:-cotaflow-catalog:0.6.0}
@@ -40,7 +40,7 @@ services:
       retries: 20
 
   api:
-    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:0.6.0}
+    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.1.0}
     build:
       context: .
       target: api

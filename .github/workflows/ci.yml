@@ -37,12 +37,12 @@ jobs:
           PGPASSWORD: ci-disposable-only
         run: |
           command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0002_proposal_audit.sql
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0003_idempotency.sql
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0002_proposal_audit.sql
-          psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f migrations/0003_idempotency.sql
+          for pass in 1 2; do
+            echo "Migration pass $pass"
+            for file in migrations/[0-9][0-9][0-9][0-9]_*.sql; do
+              psql -h 127.0.0.1 -U cotaflow -d cotaflow_test -v ON_ERROR_STOP=1 -f "$file"
+            done
+          done
       - name: PostgreSQL integration tests
         env:
           COTAFLOW_TEST_DATABASE_URL: 'Host=127.0.0.1;Port=5432;Database=cotaflow_test;Username=cotaflow;Password=ci-disposable-only'

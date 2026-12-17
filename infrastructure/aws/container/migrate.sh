@@ -18,7 +18,7 @@ fi
 
 export PGSSLMODE=verify-full
 export PGSSLROOTCERT=/etc/ssl/certs/rds-global-bundle.pem
-for migration in /opt/cotaflow/migrations/000[123]_*.sql; do
+for migration in /opt/cotaflow/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   psql -X -w -v ON_ERROR_STOP=1 -f "$migration"
 done
 psql -X -w -v ON_ERROR_STOP=1 -f /opt/cotaflow/grant-runtime.sql
