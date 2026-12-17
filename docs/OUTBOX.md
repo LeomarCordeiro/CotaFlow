@@ -30,7 +30,7 @@ Worker/consumo → inbox + projeção + confirmação na fila
 
 Cada etapa usa uma transação curta com `FOR UPDATE SKIP LOCKED`. Instâncias concorrentes podem processar linhas diferentes. Na publicação, a confirmação e a inserção na fila são atômicas. No consumo, a confirmação, o recibo da inbox e a atualização da projeção também são atômicos. Uma queda antes do commit libera o bloqueio e deixa o evento elegível para outra tentativa.
 
-A fila e a inbox usam `event_id` como chave única. O processamento admite novas tentativas e duplicidades, com efeito idempotente no PostgreSQL. O worker pode processar fora de ordem. A projeção aplica somente versões maiores que a versão armazenada, inclusive quando uma versão anterior ainda aguarda retentativa. A projeção é assíncrona e não participa das decisões da API. SNS e SQS ficam para a v1.3.0.
+A fila e a inbox usam `event_id` como chave única. O processamento admite novas tentativas e duplicidades, com efeito idempotente no PostgreSQL. O worker pode processar fora de ordem. A projeção aplica somente versões maiores que a versão armazenada, inclusive quando uma versão anterior ainda aguarda retentativa. A projeção é assíncrona e não participa das decisões da API. A v1.3.0 acrescenta o transporte opcional [SNS/SQS](MESSAGING.md).
 
 ## Operação local
 

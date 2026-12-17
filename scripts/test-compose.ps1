@@ -8,6 +8,7 @@ if (!(Test-Path $dotnet)) {
 }
 $project = "cotaflow-smoke-$([Guid]::NewGuid().ToString('N'))"
 $env:COTAFLOW_API_PORT = "$Port"
+$env:COTAFLOW_OUTBOX_TRANSPORT = 'postgres'
 if ([bool]$ApiImage -ne [bool]$CatalogImage) { throw 'Informe as duas imagens ou nenhuma.' }
 $env:COTAFLOW_API_IMAGE = if ($ApiImage) { $ApiImage } else { "${project}-api:local" }
 $env:COTAFLOW_CATALOG_IMAGE = if ($CatalogImage) { $CatalogImage } else { "${project}-catalog:local" }

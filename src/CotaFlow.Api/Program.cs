@@ -1,5 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Threading.RateLimiting;
+using Amazon.SimpleNotificationService;
+using Amazon.SQS;
 using CotaFlow.Api;
 using CotaFlow.Application;
 using CotaFlow.Domain;
@@ -114,7 +116,26 @@ switch (provider)
                 .Validate(s => s.IsValid(), "Configuração inválida do worker da outbox.").ValidateOnStart();
             builder.Services.AddSingleton<PostgresProposalEventDelivery>();
             builder.Services.AddSingleton<IProposalEventPublisher>(sp => sp.GetRequiredService<PostgresProposalEventDelivery>());
-            builder.Services.AddSingleton<IProposalEventConsumer>(sp => sp.GetRequiredService<PostgresProposalEventDelivery>());
+            var transport = builder.Configuration["Outbox:Transport"] ?? "postgres";
+            switch (transport.Trim().ToLowerInvariant())
+            {
+                case "postgres":
+                    builder.Services.AddSingleton<IProposalEventConsumer>(sp => sp.GetRequiredService<PostgresProposalEventDelivery>());
+                    break;
+                case "sns-sqs":
+                    var messaging = builder.Configuration.GetSection("Outbox:Aws").Get<AwsProposalMessagingSettings>() ?? new();
+                    if (!messaging.IsValid())
+                        throw new InvalidOperationException("Configure região, tópico, fila e DLQ do transporte SNS/SQS.");
+                    builder.Services.AddSingleton(messaging);
+                    builder.Services.AddSingleton<IAmazonSimpleNotificationService>(_ => messaging.CreateSns());
+                    builder.Services.AddSingleton<IAmazonSQS>(_ => messaging.CreateSqs());
+                    builder.Services.AddSingleton<PostgresProposalEventInbox>();
+                    builder.Services.AddSingleton<IProposalEventTransport, SnsProposalEventPublisher>();
+                    builder.Services.AddSingleton<IProposalEventConsumer, SqsProposalEventConsumer>();
+                    break;
+                default:
+                    throw new InvalidOperationException("Outbox:Transport deve ser postgres ou sns-sqs.");
+            }
             builder.Services.AddHostedService<OutboxWorker>();
         }
         healthChecks.AddCheck<PostgresReadinessCheck>("postgres", tags: ["ready"]);

@@ -7,7 +7,7 @@ namespace CotaFlow.Observability;
 public static class AppTelemetry
 {
     public const string Name = "CotaFlow";
-    public const string Version = "1.2.0";
+    public const string Version = "1.3.0";
     public static readonly ActivitySource Activities = new(Name, Version);
     private static readonly Meter Meter = new(Name, Version);
 
@@ -80,9 +80,9 @@ public static class AppTelemetry
         ApiFailures.Add(1, new KeyValuePair<string, object?>("http.response.status_code", status),
             new KeyValuePair<string, object?>("error.category", category));
 
-    public static void RecordOutboxDelivery(string stage, string outcome, double elapsedMs)
+    public static void RecordOutboxDelivery(string stage, string outcome, double elapsedMs, string transport)
     {
-        TagList tags = new() { { "stage", stage }, { "outcome", outcome } };
+        TagList tags = new() { { "stage", stage }, { "outcome", outcome }, { "transport", transport } };
         OutboxDeliveries.Add(1, tags);
         OutboxDeliveryDuration.Record(elapsedMs, tags);
     }

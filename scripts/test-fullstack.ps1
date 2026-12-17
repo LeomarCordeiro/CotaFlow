@@ -32,6 +32,7 @@ foreach ($image in $providedImages) {
 if ($VerifyMonitoring -and !$env:COTAFLOW_GRAFANA_PASSWORD) { throw 'Configure a senha do Grafana local.' }
 $env:COTAFLOW_STACK_TELEMETRY = if ($VerifyMonitoring) { 'otlp' } else { 'none' }
 $env:COTAFLOW_MONITORING_VERIFY = if ($VerifyMonitoring) { '1' } else { '0' }
+$env:COTAFLOW_OUTBOX_TRANSPORT = 'postgres'
 $env:COTAFLOW_API_IMAGE = if ($useBuiltImages) { $ApiImage } else { "${project}-api:local" }
 $env:COTAFLOW_CATALOG_IMAGE = if ($useBuiltImages) { $CatalogImage } else { "${project}-catalog:local" }
 $env:COTAFLOW_WEB_IMAGE = if ($useBuiltImages) { $WebImage } else { "${project}-web:local" }

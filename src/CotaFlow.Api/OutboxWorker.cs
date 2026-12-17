@@ -1,4 +1,5 @@
 using CotaFlow.Application;
+using CotaFlow.Infrastructure;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -47,12 +48,13 @@ public sealed class OutboxWorker(IProposalEventPublisher publisher, IProposalEve
                     result = await next(retry, ct);
                     consecutiveErrors = 0;
                 }
-                catch (NpgsqlException error) when (!ct.IsCancellationRequested)
+                catch (Exception error) when (!ct.IsCancellationRequested && error is NpgsqlException or BrokerOperationException)
                 {
                     // A failure outside the delivery transaction cannot be recorded against the event.
                     consecutiveErrors = Math.Min(consecutiveErrors + 1, 20);
-                    logger.LogWarning("Outbox {Stage} database unavailable, consecutive failures {Failures}, SQLSTATE {Code}",
-                        stage, consecutiveErrors, error.SqlState);
+                    var code = error is NpgsqlException pg ? pg.SqlState : ((BrokerOperationException)error).Code;
+                    logger.LogWarning("Outbox {Stage} dependency unavailable, consecutive failures {Failures}, code {Code}",
+                        stage, consecutiveErrors, code);
                     await Task.Delay(retry.DelayAfter(consecutiveErrors), timeProvider, ct);
                     continue;
                 }
@@ -60,10 +62,10 @@ public sealed class OutboxWorker(IProposalEventPublisher publisher, IProposalEve
                 if (result is null)
                     await Task.Delay(poll, timeProvider, ct);
                 else if (result.Outcome == DeliveryOutcome.DeadLettered)
-                    logger.LogError("Outbox {Stage} moved event {EventId} to dead letter after {Attempt} attempts, SQLSTATE {Code}",
+                    logger.LogError("Outbox {Stage} moved event {EventId} to dead letter after {Attempt} attempts, code {Code}",
                         stage, result.EventId, result.Attempt, result.ErrorCode);
                 else if (result.Outcome == DeliveryOutcome.RetryScheduled)
-                    logger.LogWarning("Outbox {Stage} scheduled retry for event {EventId} after attempt {Attempt}, SQLSTATE {Code}",
+                    logger.LogWarning("Outbox {Stage} scheduled retry for event {EventId} after attempt {Attempt}, code {Code}",
                         stage, result.EventId, result.Attempt, result.ErrorCode);
                 else
                     logger.LogDebug("Outbox {Stage} handled event {EventId} on attempt {Attempt} with {Outcome}",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Transporte SNS/SQS opcional, com publicação pela outbox, deduplicação por `event_id` e confirmação SQS após o commit da inbox e da projeção.
+- Retentativas de publicação registradas no PostgreSQL, retentativas de consumo por visibilidade SQS e redrive do broker para uma DLQ validada na inicialização do consumidor.
+- Teste de integração com LocalStack no workflow Full Stack. O modo PostgreSQL permanece como padrão e reutiliza a migração 0005. [Guia de mensageria](MESSAGING.md)
+- Validação local no Windows com 31 testes .NET, 8 testes de integração PostgreSQL, 4 cenários Playwright e um teste SNS/SQS que verificou o worker hospedado, deduplicação, redrive de consumo e falha terminal de publicação.
+
 ## 1.2.0
 
 - Worker local hospedado pela API, com publicação e consumo assíncronos pelo PostgreSQL. A inbox deduplica por evento e a projeção mantém a maior versão consumida por proposta.

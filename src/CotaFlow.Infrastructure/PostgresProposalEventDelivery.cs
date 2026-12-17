@@ -6,7 +6,7 @@ using NpgsqlTypes;
 
 namespace CotaFlow.Infrastructure;
 
-public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
+public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource, IProposalEventTransport? transport = null)
     : IProposalEventPublisher, IProposalEventConsumer
 {
     private const string Savepoint = "event_delivery";
@@ -25,11 +25,10 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
             : ("proposal_event_queue", "consumed_at", "consume", ActivityKind.Consumer);
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        Guid id;
+        ProposalEventMessage message;
         int attempt;
-        string? traceParent;
         await using (var select = new NpgsqlCommand($"""
-            SELECT event_id, attempts, trace_parent
+            SELECT event_id, proposal_id, proposal_version, event_type, schema_version, occurred_at, trace_parent, attempts
             FROM cotaflow.{table}
             WHERE {completedAt} IS NULL AND dead_at IS NULL AND available_at <= statement_timestamp()
             ORDER BY available_at, occurred_at, event_id
@@ -39,14 +38,16 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
         {
             if (!await reader.ReadAsync(ct))
                 return null;
-            id = reader.GetGuid(0);
-            attempt = reader.GetInt32(1) + 1;
-            traceParent = reader.IsDBNull(2) ? null : reader.GetString(2);
+            message = new(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt64(2), reader.GetString(3),
+                reader.GetInt16(4), reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetString(6));
+            attempt = reader.GetInt32(7) + 1;
         }
 
-        ActivityContext.TryParse(traceParent, null, true, out var parent);
+        var id = message.EventId;
+        var messagingSystem = publish && transport is not null ? "aws_sns" : "postgresql";
+        ActivityContext.TryParse(message.TraceParent, null, true, out var parent);
         using var span = AppTelemetry.Activities.StartActivity($"outbox.{stage}", activityKind, parent);
-        span?.SetTag("messaging.system", "postgresql");
+        span?.SetTag("messaging.system", messagingSystem);
         span?.SetTag("messaging.message.id", id.ToString());
         span?.SetTag("cotaflow.delivery.attempt", attempt);
         var started = Stopwatch.GetTimestamp();
@@ -55,8 +56,8 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
         try
         {
             var outcome = publish
-                ? await PublishAsync(connection, transaction, id, span?.Id ?? traceParent, ct)
-                : await ConsumeAsync(connection, transaction, id, ct);
+                ? await PublishAsync(connection, transaction, message with { TraceParent = span?.Id ?? message.TraceParent }, ct)
+                : await PostgresProposalEventInbox.ApplyAsync(connection, transaction, message, ct);
             await using var complete = EventCommand($"""
                 UPDATE cotaflow.{table}
                 SET {completedAt} = statement_timestamp(), attempts = @attempt, last_error = NULL
@@ -66,7 +67,7 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
             await complete.ExecuteNonQueryAsync(ct);
             result = new(id, outcome, attempt);
         }
-        catch (PostgresException error) when (!ct.IsCancellationRequested)
+        catch (Exception error) when (!ct.IsCancellationRequested && error is PostgresException or BrokerOperationException)
         {
             // Keep the claim lock and discard every partial effect of this attempt.
             await transaction.RollbackAsync(Savepoint, ct);
@@ -79,14 +80,15 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
                 WHERE event_id = @id
                 """, connection, transaction, id);
             reschedule.Parameters.AddWithValue("attempt", attempt);
-            reschedule.Parameters.AddWithValue("error", error.SqlState);
+            var code = error is PostgresException pg ? pg.SqlState : ((BrokerOperationException)error).Code;
+            reschedule.Parameters.AddWithValue("error", code);
             reschedule.Parameters.AddWithValue("delay", NpgsqlDbType.Interval, retry.DelayAfter(attempt));
             reschedule.Parameters.AddWithValue("exhausted", exhausted);
             await reschedule.ExecuteNonQueryAsync(ct);
             span?.SetStatus(ActivityStatusCode.Error);
-            span?.SetTag("error.type", error.SqlState);
+            span?.SetTag("error.type", code);
             result = new(id, exhausted ? DeliveryOutcome.DeadLettered : DeliveryOutcome.RetryScheduled,
-                attempt, error.SqlState);
+                attempt, code);
         }
 
         await transaction.CommitAsync(ct);
@@ -100,46 +102,27 @@ public sealed class PostgresProposalEventDelivery(NpgsqlDataSource dataSource)
             _ => throw new InvalidOperationException()
         };
         span?.SetTag("cotaflow.delivery.outcome", outcomeTag);
-        AppTelemetry.RecordOutboxDelivery(stage, outcomeTag, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        AppTelemetry.RecordOutboxDelivery(stage, outcomeTag, Stopwatch.GetElapsedTime(started).TotalMilliseconds, messagingSystem);
         return result;
     }
 
-    private static async Task<DeliveryOutcome> PublishAsync(NpgsqlConnection connection, NpgsqlTransaction tx,
-        Guid id, string? traceParent, CancellationToken ct)
+    private async Task<DeliveryOutcome> PublishAsync(NpgsqlConnection connection, NpgsqlTransaction tx,
+        ProposalEventMessage message, CancellationToken ct)
     {
+        if (transport is not null)
+        {
+            await transport.PublishAsync(message, ct);
+            return DeliveryOutcome.Published;
+        }
         await using var enqueue = EventCommand("""
             INSERT INTO cotaflow.proposal_event_queue
                 (event_id, proposal_id, proposal_version, event_type, schema_version, occurred_at, trace_parent)
             SELECT event_id, proposal_id, proposal_version, event_type, schema_version, occurred_at, @trace
             FROM cotaflow.proposal_outbox WHERE event_id = @id
             ON CONFLICT (event_id) DO NOTHING
-            """, connection, tx, id);
-        enqueue.Parameters.AddWithValue("trace", NpgsqlDbType.Varchar, (object?)traceParent ?? DBNull.Value);
+            """, connection, tx, message.EventId);
+        enqueue.Parameters.AddWithValue("trace", NpgsqlDbType.Varchar, (object?)message.TraceParent ?? DBNull.Value);
         return await enqueue.ExecuteNonQueryAsync(ct) == 0 ? DeliveryOutcome.Duplicate : DeliveryOutcome.Published;
-    }
-
-    private static async Task<DeliveryOutcome> ConsumeAsync(NpgsqlConnection connection, NpgsqlTransaction tx,
-        Guid id, CancellationToken ct)
-    {
-        await using var inbox = EventCommand("""
-            INSERT INTO cotaflow.proposal_event_inbox (event_id) VALUES (@id)
-            ON CONFLICT (event_id) DO NOTHING
-            """, connection, tx, id);
-        if (await inbox.ExecuteNonQueryAsync(ct) == 0)
-            return DeliveryOutcome.Duplicate;
-
-        await using var project = EventCommand("""
-            INSERT INTO cotaflow.proposal_event_projection AS projection
-                (proposal_id, proposal_version, event_id, event_type, occurred_at)
-            SELECT proposal_id, proposal_version, event_id, event_type, occurred_at
-            FROM cotaflow.proposal_event_queue WHERE event_id = @id
-            ON CONFLICT (proposal_id) DO UPDATE
-            SET proposal_version = EXCLUDED.proposal_version, event_id = EXCLUDED.event_id,
-                event_type = EXCLUDED.event_type, occurred_at = EXCLUDED.occurred_at
-            WHERE projection.proposal_version < EXCLUDED.proposal_version
-            """, connection, tx, id);
-        await project.ExecuteNonQueryAsync(ct);
-        return DeliveryOutcome.Consumed;
     }
 
     private static NpgsqlCommand EventCommand(string sql, NpgsqlConnection connection, NpgsqlTransaction tx, Guid id)

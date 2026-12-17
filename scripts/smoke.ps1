@@ -23,7 +23,7 @@ function Assert-HttpError([scriptblock]$Action, [int]$Expected) {
     }
 }
 $health = Invoke-RestMethod "$BaseUrl/health"
-if ($health.version -ne "1.2.0") { throw "Versão inesperada." }
+if ($health.version -ne "1.3.0") { throw "Versão inesperada." }
 Assert-HttpError { Invoke-RestMethod "$BaseUrl/api/v1/proposals" } 401
 $op = Get-LabHeaders "operator"
 $reviewer = Get-LabHeaders "reviewer"

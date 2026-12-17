@@ -40,7 +40,7 @@ services:
       retries: 20
 
   api:
-    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.2.0}
+    image: ${COTAFLOW_API_IMAGE:-cotaflow-api:1.3.0}
     build:
       context: .
       target: api
@@ -54,6 +54,12 @@ services:
     environment:
       Storage__Provider: postgres
       Outbox__Enabled: ${COTAFLOW_OUTBOX_ENABLED:-true}
+      Outbox__Transport: ${COTAFLOW_OUTBOX_TRANSPORT:-postgres}
+      Outbox__Aws__Region: ${COTAFLOW_OUTBOX_AWS_REGION:-us-east-1}
+      Outbox__Aws__TopicArn: ${COTAFLOW_OUTBOX_AWS_TOPIC_ARN:-}
+      Outbox__Aws__QueueUrl: ${COTAFLOW_OUTBOX_AWS_QUEUE_URL:-}
+      Outbox__Aws__DeadLetterQueueArn: ${COTAFLOW_OUTBOX_AWS_DLQ_ARN:-}
+      Outbox__Aws__ServiceUrl: ${COTAFLOW_OUTBOX_AWS_SERVICE_URL:-}
       ConnectionStrings__CotaFlow: "Host=postgres;Database=cotaflow_dev;Username=cotaflow;Password=${COTAFLOW_DB_PASSWORD:?Configure COTAFLOW_DB_PASSWORD}"
       Catalog__BaseUrl: http://catalog:8080/
       Catalog__AllowComposeHttp: "true"
