@@ -32,14 +32,16 @@ O EXPLAIN ANALYZE executa a consulta. Aqui todos os EXPLAIN são SELECT na tabel
 
 O índice (status, created_at DESC, id) favorece filtro e ordenação. A paginação por OFFSET pode percorrer muitos resultados. Investigue keyset pagination numa versão futura, somente após ter os planos reais.
 
-## Registro
+## Resultados verificados
 
-Não invente valores. Preencha após executar:
+O ensaio local da v0.5.0 usou PostgreSQL 18.4, tabelas temporárias com dados sintéticos e `ROLLBACK` ao final de cada execução.
 
-| Consulta | Nó principal | Execution Time (ms) | Buffers | Linhas |
-|---|---|---|---|---|
-| A | pendente | pendente | pendente | pendente |
-| B | pendente | pendente | pendente | pendente |
-| C | pendente | pendente | pendente | pendente |
-| D | pendente | pendente | pendente | pendente |
-| E | pendente | pendente | pendente | pendente |
+| Consulta | 20.000 registros | 36.000 registros |
+| --- | ---: | ---: |
+| Primeira página, plano padrão | 0,017 ms | 0,047 ms |
+| Página com `OFFSET 1000`, plano padrão | 0,121 ms | 0,276 ms |
+| Contagem filtrada | 1,120 ms | 2,219 ms |
+| Primeira página, índices desencorajados | 1,297 ms | 2,337 ms |
+| Página com `OFFSET 1000`, índices desencorajados | 1,408 ms | 2,418 ms |
+
+O plano padrão usou `Index Scan` nas páginas. Com `OFFSET 1000`, o índice percorreu 1.020 linhas para devolver 20. A contagem filtrada usou `Seq Scan`. Os tempos correspondem a amostras individuais e os relatórios locais incluem planejamento, buffers e planos completos.

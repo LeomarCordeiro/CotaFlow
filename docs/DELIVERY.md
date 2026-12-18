@@ -42,4 +42,13 @@ A execução desse comando é a etapa de implantação no ambiente de demonstra�
 
 O build Release passou sem erros ou avisos. Foram aprovados 29 testes da solução e quatro testes com PostgreSQL real. No Docker Desktop, o smoke passou com autenticação, autorização, aprovação, replay e três eventos de auditoria. A proposta aprovada continuou disponível após recriar a pilha e executar novamente as migrações.
 
-O workflow passou no `actionlint`. A execução no GitHub Actions e a publicação no GHCR dependem do envio da tag ao repositório GitHub.
+O workflow passou no `actionlint`.
+
+## Validação da v0.6.0
+
+Os jobs `test`, `compose` e `publish` passaram na execução do GitHub Actions que publicou as imagens do commit original `62bcc64`. O workflow da `main` usou actions com Node.js 24, sem avisos de depreciação do Node.js 20. O job de publicação comparou os digests no GHCR com as referências do pacote Compose. [Execução de publicação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813) · [Pacote Compose](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813/artifacts/17036351815)
+
+| Imagem publicada | Digest verificado no GHCR |
+| --- | --- |
+| `ghcr.io/leomarcordeiro/cotaflow-api:v0.6.0` | `sha256:41f4ebacf5afd9d298250408e139bfa6087e97a4256394657244566571eefecb` |
+| `ghcr.io/leomarcordeiro/cotaflow-catalog:v0.6.0` | `sha256:b444ceb0e875d5b3d2fbfe888676a80918bc743c3c7eae0c5871437775bf6f3e` |

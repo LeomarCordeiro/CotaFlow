@@ -1,6 +1,6 @@
 # Roadmap de aprendizagem e portfólio
 
-O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a evolução para uma aplicação full stack.
+Este registro acompanha a evolução do CotaFlow de uma API C#/.NET até a aplicação full stack e seus ensaios operacionais. O [resumo de portfólio](PORTFOLIO.md) reúne a arquitetura e as evidências do escopo concluído.
 
 | Versão | Capacidade demonstrável | Evidência exigida |
 |---|---|---|
@@ -25,14 +25,15 @@ O roadmap organiza entregas verificáveis de engenharia backend em C#/.NET e a e
 | 1.7.0 | App Flutter para consulta de propostas | [login, filtros, paginação e detalhes pela API](MOBILE.md) |
 | 1.8.0 | Reforço de segurança e preparação para produção | [perfil OIDC e HTTPS, testes de rejeição e roteiro operacional](PRODUCTION.md) |
 | 1.9.0 | Login OIDC no React e no Flutter | [clientes públicos com PKCE e consulta no perfil de produção da API](OIDC.md) |
+| Após 1.9.0 | Fluxos por papel no Flutter, simulação operacional, carga mista, restauração PostgreSQL e alertas com webhook | [ensaios e evidências no GitHub Actions](PORTFOLIO.md#o-que-foi-validado) |
 
 A v0.6.0 entregou Docker Compose e o pipeline GitHub Actions. A v0.7.0 introduziu a SPA com dados fictícios. A v0.8.0 acrescentou login, consulta paginada pela API e tratamento de 401/403. A v0.9.0 acrescentou gestão de propostas e trilha de auditoria por papel. A v0.10.0 entregou os testes ponta a ponta e o monitoramento local. A v0.11.0 acrescenta a [infraestrutura AWS declarada em Terraform](AWS.md), validada localmente com um provedor simulado.
 
 ## Evolução full stack
 
-O frontend em `frontend/` e a API em `src/` serão aplicações independentes dentro do mesmo repositório. Os componentes React chamarão casos de uso que acessam o backend por adaptadores REST. O .NET continuará responsável pelas regras de negócio, pela autorização e pelo acesso ao PostgreSQL.
+O frontend em `frontend/` e a API em `src/` são aplicações independentes no mesmo repositório. Os componentes React chamam casos de uso que acessam o backend por adaptadores REST. A API .NET concentra as regras de negócio, a autorização e o acesso ao PostgreSQL.
 
-A interface apresentará as ações permitidas para cada papel. Operator poderá criar e enviar propostas, Reviewer poderá aprovar ou rejeitar, e Auditor poderá consultar o histórico. A API validará as permissões em cada operação.
+A interface apresenta as ações permitidas para cada papel. Operator cria e envia propostas, Reviewer aprova ou rejeita, e Auditor consulta o histórico. A API valida as permissões em cada operação.
 
 O app Flutter em `mobile/` oferece ações por papel, além de filtros, paginação e detalhes. A [simulação operacional local](SIMULATION.md) usa Python para reproduzir uma carteira sintética e verificar recuperação e consistência após falha de consumo.
 
@@ -40,13 +41,4 @@ O [cenário de carga mista](MIXED-LOAD.md) mede consultas, gravações, anexos e
 
 O [ensaio de restauração PostgreSQL](RECOVERY.md) verifica a integridade do backup e a retomada da API e do worker em um banco recuperado.
 
-## Aderência à vaga
-
-- C#/.NET e POO/SOLID: regras de domínio encapsuladas, contratos de portas, DI e testes.
-- REST: endpoints com 201/200/400/404/409; rotas e DTOs.
-- Bancos de dados: preparar interface existente para adapter PostgreSQL na v0.2.
-- Git, revisão e pull requests: usar um branch por incremento, abrir PR explicando critérios de aceitação, registrar a revisão de IA e revisão humana.
-- Testes: separar domínio, aplicação, persistência e testes HTTP.
-- CI/CD: executar CI desde o primeiro commit e evoluir entrega posteriormente.
-- Segurança, observabilidade e cloud: não alegar recursos antes de implementá-los e testá-los.
-- Consórcios: contexto fictício de estudo, não experiência profissional ou expertise regulatória.
+Os [SLOs e alertas do Grafana](MONITORING.md#slos-e-alertas-operacionais) cobrem latência, erros HTTP e acúmulo da outbox. O ensaio no GitHub Actions confirmou a chegada dos disparos e das recuperações ao webhook local.

@@ -16,7 +16,7 @@ Invoke-RestMethod http://127.0.0.1:5173/health
 (Invoke-WebRequest http://127.0.0.1:5173/health/ready -UseBasicParsing).StatusCode
 ```
 
-Abra [http://127.0.0.1:5173](http://127.0.0.1:5173). Se a porta estiver ocupada, defina `$env:COTAFLOW_WEB_PORT` antes de subir e use essa porta na URL. Nginx serve a SPA e encaminha `/api/` e `/health` pela mesma origem. API, catálogo e PostgreSQL ficam na rede do Compose. As migrações precisam concluir antes de a API iniciar. O endpoint `/health` informa a versão do backend, v0.6.0, e o tipo de armazenamento. [Como o Docker Compose combina os arquivos](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
+Abra [http://127.0.0.1:5173](http://127.0.0.1:5173). Se a porta estiver ocupada, defina `$env:COTAFLOW_WEB_PORT` antes de subir e use essa porta na URL. Nginx serve a SPA e encaminha `/api/` e `/health` pela mesma origem. API, catálogo e PostgreSQL ficam na rede do Compose. As migrações precisam concluir antes de a API iniciar. O comando com `--build` compila o checkout atual. O endpoint `/health` informa a versão do backend em execução e o tipo de armazenamento. [Como o Docker Compose combina os arquivos](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
 
 ### Fluxo de demonstração
 
@@ -25,6 +25,17 @@ Abra [http://127.0.0.1:5173](http://127.0.0.1:5173). Se a porta estiver ocupada,
 3. Entre como `auditor` e abra cada proposta. Confira os três eventos registrados, a situação final e o papel de quem decidiu.
 
 Para encerrar e preservar o banco, execute `docker compose -f compose.yaml -f compose.fullstack.yaml down`. Na próxima execução, use a mesma senha do PostgreSQL para o volume existente.
+
+### Desenvolver o frontend com Vite
+
+Inicie a API pelo [Compose de backend](DELIVERY.md#executar-no-windows). Com uma versão do Node.js compatível com `frontend/package.json`, execute em outro terminal a partir da raiz do repositório.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev
+```
+
+O Vite encaminha `/api/` para `http://127.0.0.1:15082`. Defina `COTAFLOW_API_TARGET` no ambiente antes de iniciar o Vite se a API estiver em outra porta. Use `npm` no Linux ou macOS.
 
 ## Teste reproduzível da release
 
@@ -60,7 +71,15 @@ Os três testes Terraform com provedor simulado também passaram. A validação 
 
 O workflow **CotaFlow Full Stack** executa os testes do frontend e o Playwright contra Docker Compose e PostgreSQL em pushes e pull requests da `main`. Na execução manual a partir da `main`, o workflow constrói a API, o catálogo e o frontend com o código da tag `v1.0.0`. O Playwright testa essas mesmas imagens antes da publicação.
 
-Após o push das três imagens, o job consulta o GHCR e compara os digests publicados. O resumo da execução mostra os resultados e o artefato `cotaflow-v1.0.0-ghcr-digests` fornece um arquivo `images.env` com as referências fixadas por digest. Com as credenciais da seção de execução local já configuradas, use esse arquivo para iniciar a pilha sem rebuild:
+O job consultou o GHCR e conferiu os digests das três imagens construídas a partir do commit `2592148`. O artefato `cotaflow-v1.0.0-ghcr-digests` fornece o arquivo `images.env` com as referências fixadas. [Execução de publicação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50024985062) · [Artefato com `images.env`](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50024985062/artifacts/17102632209)
+
+| Componente | Tag da imagem no GHCR | Digest verificado |
+| --- | --- | --- |
+| API | `ghcr.io/leomarcordeiro/cotaflow-api:v1.0.0` | `sha256:7e49b1b15f80266fce1c1fa842ad246ba4425ec18f258b233a9387c8d4600898` |
+| Catálogo | `ghcr.io/leomarcordeiro/cotaflow-catalog:v1.0.0` | `sha256:bb30eabef25607b5f5a88f5f3544476650884199281c023ffeb29c2290325513` |
+| Frontend | `ghcr.io/leomarcordeiro/cotaflow-api:frontend-v1.0.0` | `sha256:6e1a83629802801a461f2c1001c4920fc5586186bd52a5d6c517b7ed2e132b42` |
+
+Com as credenciais de laboratório configuradas, use `images.env` para iniciar a pilha sem rebuild.
 
 ```powershell
 docker compose --env-file images.env -f compose.yaml -f compose.fullstack.yaml up --no-build --pull always --wait
@@ -68,4 +87,4 @@ docker compose --env-file images.env -f compose.yaml -f compose.fullstack.yaml u
 
 Para baixar pacotes privados, autentique o Docker no GHCR com uma conta que tenha acesso às imagens.
 
-A API e o catálogo usam a tag `v1.0.0` em seus respectivos pacotes. O frontend usa a tag `frontend-v1.0.0` no pacote `ghcr.io/leomarcordeiro/cotaflow-api`, com imagem e digest próprios.
+A validação local sem rebuild conferiu os digests e a revisão OCI dos containers e aprovou os quatro cenários Playwright no Edge com PostgreSQL. As decisões e os três eventos de auditoria de cada proposta permaneceram disponíveis após recriar a pilha com o mesmo volume e reaplicar as migrações.

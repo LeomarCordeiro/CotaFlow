@@ -1,6 +1,8 @@
 # Changelog
 
-## Em desenvolvimento
+## Entregas após a v1.9.0
+
+O [resumo final de portfólio](PORTFOLIO.md) reúne as capacidades entregues, os diagramas e as evidências de validação.
 
 - O job **Grafana alerts** validou o webhook local no GitHub Actions. Foram recebidas seis notificações, um `firing` e um `resolved` para cada alerta de latência HTTP, erros 5xx e acúmulo da outbox. Cada par manteve o mesmo `fingerprint`, e os três jobs do workflow manual passaram. [Execução de validação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798) · [Artefato JSON das seis notificações](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798/artifacts/17228657163)
 - O workflow **CotaFlow Operational Rehearsals** executa a carga mista, a restauração PostgreSQL e o ensaio de alertas do Grafana em jobs separados. Para executar, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**, selecione `main` e confirme. Na nova execução, confira **Grafana alerts** e baixe `cotaflow-slo-attempt-<n>` em **Artifacts**. [Comando equivalente pela CLI](../README.md#executar-os-ensaios-manualmente)
@@ -131,7 +133,7 @@
 - GitHub Actions com validação do Compose e entrega das imagens no GHCR por tag, acompanhadas de um pacote de implantação.
 - Validação local com build Release sem erros ou avisos, 33 testes aprovados e smoke do Compose aprovado. A proposta persistiu após recriar os containers e reaplicar as migrações.
 - Migração das actions de checkout, configuração do SDK .NET e upload de artefatos para Node.js 24. Os jobs `test`, `compose` e `publish` passaram sem avisos de depreciação do Node.js 20. [Execução 49876472813](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813)
-- Imagens `ghcr.io/leomarcordeiro/cotaflow-api:v0.6.0` e `ghcr.io/leomarcordeiro/cotaflow-catalog:v0.6.0` construídas a partir do commit `62bcc64` da tag Git original. A verificação no GHCR confirmou os dois digests registrados no [README](../README.md#validação-da-v060) e no [pacote de implantação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813/artifacts/17036351815).
+- Imagens `ghcr.io/leomarcordeiro/cotaflow-api:v0.6.0` e `ghcr.io/leomarcordeiro/cotaflow-catalog:v0.6.0` construídas a partir do commit `62bcc64` da tag Git original. A verificação no GHCR confirmou os dois digests registrados no [guia de entrega](DELIVERY.md#validação-da-v060) e no [pacote de implantação](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/49876472813/artifacts/17036351815).
 
 ## 0.5.0
 
@@ -143,7 +145,7 @@
 - Testes de métricas, spans, redator e correlação. Schema 0001–0003 sem alteração.
 - Validação local em 16/12/2026 no Windows. Restore dos 10 projetos e build Release com zero erros e avisos. Passaram 33 testes (24 de domínio, aplicação e adaptadores, 5 HTTP e 4 com PostgreSQL real), sem falhas nem testes ignorados.
 - Migrações 0001–0003 executadas em `cotaflow_dev` e `cotaflow_test`. Passaram os smokes de segurança e idempotência, integração com o catálogo e observabilidade.
-- Benchmark no PostgreSQL 18.4 com 20.000 e 36.000 registros sintéticos em tabela temporária. A primeira página no plano padrão levou, respectivamente, 0,017 ms e 0,047 ms. Com índices desencorajados, levou 1,297 ms e 2,337 ms. Ambas as execuções terminaram com `ROLLBACK`. A [tabela completa de tempos](../README.md#9--laboratório-de-consultas-postgresql) inclui contagem filtrada e `OFFSET 1000`.
+- Benchmark no PostgreSQL 18.4 com 20.000 e 36.000 registros sintéticos em tabela temporária. A primeira página no plano padrão levou, respectivamente, 0,017 ms e 0,047 ms. Com índices desencorajados, levou 1,297 ms e 2,337 ms. Ambas as execuções terminaram com `ROLLBACK`. A [tabela completa de tempos](PERFORMANCE-LAB.md#resultados-verificados) inclui contagem filtrada e `OFFSET 1000`.
 - OpenTelemetry Collector 0.167.0 atualizado para usar `queue_batch` nos fluxos de traces e métricas, com `flush_timeout: 1s`. A revalidação OTLP/gRPC recebeu 13 spans correlacionados ao timeout HTTP 504 e 331 pontos de métricas da API e do catálogo, com zero avisos ou erros do Collector após o reinício.
 
 ## 0.4.0
