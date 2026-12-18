@@ -34,6 +34,10 @@ groups:
         for: 30s
         noDataState: OK
         execErrState: Error
+        notification_settings:
+          receiver: CotaFlow Webhook Local
+          group_wait: 1s
+          group_interval: 10s
         annotations:
           summary: Mais de 5% das requisições elegíveis excederam 500 ms na janela de 2 min.
           description: Investigue o p95 da API e os traces das integrações.
@@ -70,6 +74,10 @@ groups:
         for: 30s
         noDataState: OK
         execErrState: Error
+        notification_settings:
+          receiver: CotaFlow Webhook Local
+          group_wait: 1s
+          group_interval: 10s
         annotations:
           summary: Mais de 5% das requisições elegíveis retornaram HTTP 5xx na janela de 2 min.
           description: Correlacione as respostas 5xx com logs da API e Trace ID.
@@ -106,6 +114,10 @@ groups:
         for: 30s
         noDataState: NoData
         execErrState: Error
+        notification_settings:
+          receiver: CotaFlow Webhook Local
+          group_wait: 1s
+          group_interval: 10s
         annotations:
           summary: O evento pendente mais antigo aguarda publicação há mais de 60 s.
           description: Verifique o worker, o destino de publicação e as retentativas da outbox.

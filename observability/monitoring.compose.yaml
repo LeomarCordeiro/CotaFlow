@@ -29,6 +29,20 @@ services:
       - ./monitoring/tempo.yaml:/etc/tempo.yaml:ro
       - traces:/var/tempo
 
+  alert-webhook:
+    image: python:3.12-alpine
+    command: ["python", "-B", "/app/alert-webhook.py"]
+    user: "65534:65534"
+    read_only: true
+    volumes:
+      - ./monitoring/alert-webhook.py:/app/alert-webhook.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [alerts]
+
   grafana:
     image: grafana/grafana:13.4.0
     environment:
@@ -42,8 +56,17 @@ services:
     ports:
       - "127.0.0.1:${COTAFLOW_MONITOR_GRAFANA_PORT:-13000}:3000"
     depends_on:
-      - prometheus
-      - tempo
+      prometheus:
+        condition: service_started
+      tempo:
+        condition: service_started
+      alert-webhook:
+        condition: service_healthy
+    networks: [default, alerts]
+
+networks:
+  alerts:
+    internal: true
 
 volumes:
   metrics:

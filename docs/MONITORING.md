@@ -63,6 +63,16 @@ Com PostgreSQL e `Telemetry__Exporter=otlp`, a API mede a idade e o número de e
 
 Em **Alerting → Alert rules → CotaFlow**, consulte o estado das regras provisionadas. Em uma pilha já iniciada, rode `docker compose -f observability/monitoring.compose.yaml up -d` para aplicar o volume das regras e `docker compose -f observability/monitoring.compose.yaml restart grafana prometheus` para recarregar os arquivos. [Provisionamento de alertas por arquivo no Grafana](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/)
 
+### Receber notificações no webhook local
+
+Ao subir o Compose de monitoramento, o Grafana provisiona o ponto de contato **CotaFlow Webhook Local** e envia notificações dos três alertas para `http://alert-webhook:8080/grafana/alerts`. O receptor compartilha uma rede privada do Compose com o Grafana e registra nome do alerta, estado, identificador (`fingerprint`) e horário de recebimento. As notificações de recuperação usam `resolved`. [Webhook do Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/)
+
+Para acompanhar as notificações recebidas, consulte os logs do receptor.
+
+```powershell
+docker compose -f observability/monitoring.compose.yaml logs -f --no-log-prefix alert-webhook
+```
+
 ### Ensaiar disparo e recuperação
 
 Com Python 3.10+, .NET 10 e Docker Compose, execute na raiz do repositório.
@@ -71,8 +81,16 @@ Com Python 3.10+, .NET 10 e Docker Compose, execute na raiz do repositório.
 python -B scripts/test-slo-alerts.py
 ```
 
-Para executar no GitHub, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**. O job **Grafana alerts** roda em um runner separado. Em **Artifacts**, baixe `cotaflow-slo-attempt-<n>` para obter o relatório JSON com os estados inicial, de disparo e de recuperação. [Abrir o workflow manual](https://github.com/LeomarCordeiro/CotaFlow/actions/workflows/operational-rehearsals.yml)
+Para executar no GitHub, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**. O job **Grafana alerts** roda em um runner separado. Em **Artifacts**, baixe `cotaflow-slo-attempt-<n>` para obter o relatório JSON com os estados do Grafana e os recebimentos no webhook. [Abrir o workflow manual](https://github.com/LeomarCordeiro/CotaFlow/actions/workflows/operational-rehearsals.yml)
 
-O ensaio inicia uma pilha descartável com credenciais geradas e portas locais `16483` (API), `16300` (Grafana), `16909` (Prometheus), `16317` e `16318` (OTLP). Ele provoca HTTP 504 com o catálogo simulado e adia a publicação de um evento exclusivamente no PostgreSQL isolado. Depois libera a publicação, confirma o consumo e envia tráfego saudável até os três alertas voltarem ao normal. O relatório `.local/cotaflow-slo-*.json` registra estados do Grafana e valores consultados no Prometheus. A validação verifica o estado no Grafana. A entrega de notificações depende da configuração de um ponto de contato.
+O ensaio inicia uma pilha descartável com credenciais geradas e portas locais `16483` (API), `16300` (Grafana), `16909` (Prometheus), `16317` e `16318` (OTLP). Ele provoca HTTP 504 com o catálogo simulado, adia a publicação de um evento no PostgreSQL isolado e espera o webhook receber `firing` para os três alertas. Depois libera a publicação, confirma o consumo e envia tráfego saudável até os alertas voltarem ao normal. O ensaio exige uma notificação `resolved` para cada `fingerprint` que disparou. O relatório `.local/cotaflow-slo-*.json` registra os estados do Grafana, os valores do Prometheus e os recebimentos no webhook.
 
 Na execução local de 18/12/2026, os três alertas passaram de `inactive` para `firing` e voltaram a `inactive` com `health: ok`. Com 37 respostas HTTP 504 induzidas, a proporção de respostas acima de 500 ms e a de erros 5xx atingiram 64,82% na amostra registrada em `firing`. Na recuperação, ambas estavam em 3,72%. O evento mais antigo foi observado com 101,40 s de espera durante o alerta. Após a publicação e o consumo, sua idade retornou a zero. Evidência local em `.local/cotaflow-slo-1b4f854cf4b8.json`.
+
+No ensaio local com webhook em 18/12/2026, o receptor confirmou um par `firing` e `resolved` para cada alerta, com o mesmo `fingerprint` nas duas entregas. O ensaio induziu 36 respostas HTTP 504 e confirmou o consumo do evento represado. Horários em UTC, registrados em `.local/cotaflow-slo-0fd5df5b4884.json`.
+
+| Alerta | Recebimento de `firing` | Recebimento de `resolved` |
+| --- | --- | --- |
+| Latência HTTP | 13:03:13 | 13:05:53 |
+| Erros HTTP 5xx | 13:03:11 | 13:05:51 |
+| Acúmulo da outbox | 13:04:06 | 13:04:36 |

@@ -1,4 +1,4 @@
-"""Exercise real Grafana alert transitions in a disposable local Compose project."""
+"""Exercise Grafana alert transitions and webhook delivery in a disposable Compose project."""
 
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 import json
 from threading import Event
 import time
-from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
@@ -65,7 +64,7 @@ def wait_for_alerts(observe_now, firing, timeout=170):
     while time.monotonic() < deadline:
         try:
             result = observe_now()
-        except URLError:
+        except OSError:
             time.sleep(3)
             continue
         if result.keys() == RULES.keys() and all(
@@ -77,6 +76,28 @@ def wait_for_alerts(observe_now, firing, timeout=170):
             return result
         time.sleep(3)
     raise RuntimeError(f"Grafana não atingiu o estado {expected}. Última observação: {result}")
+
+
+def wait_for_notifications(lab, status, *, fired=None):
+    deadline = time.monotonic() + 45
+    receipts = {}
+    while time.monotonic() < deadline:
+        logs = lab.compose("logs", "--no-color", "--no-log-prefix", "alert-webhook", capture=True)
+        for line in logs.splitlines():
+            receipt = json.loads(line)
+            name = receipt["alertname"]
+            if name not in RULES or receipt["status"] != status:
+                continue
+            if fired is not None and (receipt["fingerprint"] != fired[name]["fingerprint"] or
+                                      receipt["received_at"] <= fired[name]["received_at"]):
+                continue
+            receipts.setdefault(name, receipt)
+        if receipts.keys() == RULES.keys():
+            print(f"Webhook {status}: {', '.join(receipts)}", flush=True)
+            return receipts
+        time.sleep(2)
+    missing = sorted(RULES.keys() - receipts.keys())
+    raise RuntimeError(f"Notificações {status} ausentes no webhook: {missing}")
 
 
 def exercise(lab, observe_now, report):
@@ -108,9 +129,11 @@ def exercise(lab, observe_now, report):
                            token=token, key=uuid4(), expected=201)
     lab.wait_for_count("cotaflow.proposal_outbox WHERE published_at IS NULL", 1, "Evento represado")
     report["firing"] = verify_phase(True)
+    report["webhook"] = {"firing": wait_for_notifications(lab, "firing")}
     lab.sql(RELEASE_OUTBOX)
     lab.wait_for_count("cotaflow.proposal_event_inbox", 1, "Consumo após liberar a outbox")
     report["recovered"] = verify_phase(False)
+    report["webhook"]["resolved"] = wait_for_notifications(lab, "resolved", fired=report["webhook"]["firing"])
     require(lab.request("detalhe", f"{BASE}/{proposal['id']}", token=token)["status"] == "Draft",
             "A proposta de laboratório precisa permanecer disponível.")
 
