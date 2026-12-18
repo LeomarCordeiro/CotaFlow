@@ -1,0 +1,42 @@
+name: CotaFlow Operational Rehearsals
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: ${{ matrix.scenario }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: Mixed load
+            script: scripts/mixed-load.py
+            report: cotaflow-mixed
+          - scenario: PostgreSQL recovery
+            script: scripts/restore-rehearsal.py
+            report: cotaflow-recovery
+    steps:
+      - uses: actions/checkout@v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run rehearsal with Docker Compose
+        env:
+          REHEARSAL_SCRIPT: ${{ matrix.script }}
+        run: python3 -B "$REHEARSAL_SCRIPT"
+      - name: Upload JSON report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: ${{ matrix.report }}-attempt-${{ github.run_attempt }}
+          path: .local/${{ matrix.report }}-*.json
+          include-hidden-files: true
+          if-no-files-found: error

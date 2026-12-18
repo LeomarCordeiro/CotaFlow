@@ -6,6 +6,8 @@ Execute da raiz com Python 3.10+, .NET 10 e Docker Compose. O laboratório sobe 
 python scripts/mixed-load.py --seed 2026 --proposals 120 --writers 8 --readers 8 --payload-kib 64
 ```
 
+No GitHub, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**. A execução manual roda este cenário com os parâmetros padrão acima e também executa o [ensaio de restauração](RECOVERY.md), em runners separados. Na página da execução, baixe `cotaflow-mixed-attempt-<n>` em **Artifacts** para obter o relatório JSON. O upload também é tentado se o ensaio falhar e publica o relatório que o script conseguiu gerar.
+
 Cada executor de fluxo cria uma proposta, envia um PDF sintético, submete a proposta, registra a decisão como Reviewer, baixa e confere os bytes do anexo e consulta o detalhe e a auditoria como Auditor. Os leitores listam propostas continuamente durante os fluxos, alternando entre listagem geral e filtros por situação. O total de leituras varia com o tempo de processamento. A semente fixa os dados e as decisões. A API gera os identificadores e horários persistidos.
 
 ## Medição e aceite

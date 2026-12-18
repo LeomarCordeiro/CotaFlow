@@ -8,6 +8,8 @@ python -B scripts/restore-rehearsal.py
 
 Use `--port` se a porta local `16482` estiver ocupada e `--proposals` para ajustar a amostra de 2 a 100 propostas. O script cria uma pilha Compose com nome e volume próprios e usa credenciais aleatórias. Ao terminar, remove os containers e o volume do ensaio. Os arquivos `.dump` e `.json` ficam em `.local/`, ignorado pelo Git.
 
+No GitHub, use **Actions → CotaFlow Operational Rehearsals → Run workflow**. A execução manual roda o ensaio com seis propostas e executa a [carga mista](MIXED-LOAD.md) em outro runner. O relatório JSON fica no artefato `cotaflow-recovery-attempt-<n>` quando o script o gera. O dump permanece no runner descartável.
+
 O ensaio cria propostas sintéticas pela API, alterna aprovações e rejeições e aguarda o consumo da outbox. Em seguida, grava um dump completo no formato custom do PostgreSQL e exporta o arquivo para o host. Uma nova proposta é gravada depois do backup para demonstrar o ponto de corte. A API é parada, o arquivo exportado é importado em `cotaflow_recovered` com `pg_restore --exit-on-error --single-transaction`, e as linhas capturadas antes do backup são comparadas com as linhas restauradas.
 
 Após reiniciar a API com a conexão para o banco recuperado, o ensaio valida detalhes e históricos autenticados, repete as chaves idempotentes de criação e confere que o estado restaurado permanece igual. A proposta criada após o backup retorna HTTP 404 no banco recuperado. Uma gravação nova precisa produzir um evento consumido pelo worker nesse mesmo banco.
