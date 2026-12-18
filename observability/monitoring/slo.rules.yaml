@@ -1,0 +1,23 @@
+groups:
+  - name: cotaflow-sli
+    rules:
+      - record: cotaflow:sli_http_requests:increase2m
+        expr: sum(increase(cotaflow_http_requests_total{job="cotaflow-api",http_route=~"/?api/v1/.*",http_response_status_code=~"[235].."}[2m]))
+      - record: cotaflow:sli_http_slow:ratio2m
+        expr: |
+          (1 - sum(rate(cotaflow_http_duration_milliseconds_bucket{job="cotaflow-api",http_route=~"/?api/v1/.*",http_response_status_code=~"[235]..",le=~"500(\\.0)?"}[2m]))
+          / sum(rate(cotaflow_http_duration_milliseconds_count{job="cotaflow-api",http_route=~"/?api/v1/.*",http_response_status_code=~"[235].."}[2m])))
+          and (cotaflow:sli_http_requests:increase2m >= 10)
+      - record: cotaflow:sli_http_error:ratio2m
+        expr: |
+          ((sum(increase(cotaflow_http_requests_total{job="cotaflow-api",http_route=~"/?api/v1/.*",http_response_status_code=~"5.."}[2m])) or vector(0))
+          / cotaflow:sli_http_requests:increase2m)
+          and (cotaflow:sli_http_requests:increase2m >= 10)
+      - record: cotaflow:sli_outbox_oldest:seconds
+        expr: |
+          max(cotaflow_outbox_oldest_age_seconds{job="cotaflow-api"}
+          and (time() - cotaflow_outbox_sample_timestamp_seconds{job="cotaflow-api"} < 30))
+      - record: cotaflow:outbox_pending:events
+        expr: |
+          max(cotaflow_outbox_pending{job="cotaflow-api"}
+          and (time() - cotaflow_outbox_sample_timestamp_seconds{job="cotaflow-api"} < 30))

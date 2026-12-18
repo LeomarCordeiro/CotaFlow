@@ -41,6 +41,12 @@ public static class AppTelemetry
         Meter.CreateCounter<long>("cotaflow.outbox.deliveries", "{delivery}");
     private static readonly Histogram<double> OutboxDeliveryDuration =
         Meter.CreateHistogram<double>("cotaflow.outbox.delivery.duration", "ms");
+    private static readonly Gauge<long> OutboxPending =
+        Meter.CreateGauge<long>("cotaflow.outbox.pending");
+    private static readonly Gauge<double> OutboxOldest =
+        Meter.CreateGauge<double>("cotaflow.outbox.oldest.age", "s");
+    private static readonly Gauge<long> OutboxSampleTime =
+        Meter.CreateGauge<long>("cotaflow.outbox.sample.timestamp", "s");
 
     // All values must come from fixed operation names, bounded HTTP statuses and route templates.
     // Never use proposal ids, actor names, query text, keys or credential data as metric attributes.
@@ -96,5 +102,12 @@ public static class AppTelemetry
         TagList tags = new() { { "operation", operation }, { "outcome", outcome } };
         ProposalCacheReads.Add(1, tags);
         ProposalCacheDuration.Record(elapsedMs, tags);
+    }
+
+    public static void RecordOutboxBacklog(long pending, double oldestAgeSeconds, long sampledAtUnixSeconds)
+    {
+        OutboxPending.Record(pending);
+        OutboxOldest.Record(oldestAgeSeconds);
+        OutboxSampleTime.Record(sampledAtUnixSeconds);
     }
 }

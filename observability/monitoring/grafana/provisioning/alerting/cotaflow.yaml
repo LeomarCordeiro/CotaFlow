@@ -1,0 +1,116 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: CotaFlow SLO
+    folder: CotaFlow
+    interval: 10s
+    rules:
+      - uid: cotaflow-http-latency
+        title: CotaFlow · Latência HTTP
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: cotaflow-prometheus
+            relativeTimeRange: { from: 180, to: 0 }
+            model:
+              refId: A
+              expr: cotaflow:sli_http_slow:ratio2m
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+                  operator: { type: and }
+                  query: { params: [B] }
+                  reducer: { type: last, params: [] }
+                  type: query
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Mais de 5% das requisições elegíveis excederam 500 ms na janela de 2 min.
+          description: Investigue o p95 da API e os traces das integrações.
+          __dashboardUid__: cotaflow-operacional
+          __panelId__: "7"
+        labels:
+          service: cotaflow-api
+          severity: warning
+      - uid: cotaflow-http-errors
+        title: CotaFlow · Erros HTTP 5xx
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: cotaflow-prometheus
+            relativeTimeRange: { from: 180, to: 0 }
+            model:
+              refId: A
+              expr: cotaflow:sli_http_error:ratio2m
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+                  operator: { type: and }
+                  query: { params: [B] }
+                  reducer: { type: last, params: [] }
+                  type: query
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Mais de 5% das requisições elegíveis retornaram HTTP 5xx na janela de 2 min.
+          description: Correlacione as respostas 5xx com logs da API e Trace ID.
+          __dashboardUid__: cotaflow-operacional
+          __panelId__: "8"
+        labels:
+          service: cotaflow-api
+          severity: warning
+      - uid: cotaflow-outbox-backlog
+        title: CotaFlow · Acúmulo da outbox
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: cotaflow-prometheus
+            relativeTimeRange: { from: 180, to: 0 }
+            model:
+              refId: A
+              expr: cotaflow:sli_outbox_oldest:seconds
+              instant: true
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [60] }
+                  operator: { type: and }
+                  query: { params: [B] }
+                  reducer: { type: last, params: [] }
+                  type: query
+        for: 30s
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: O evento pendente mais antigo aguarda publicação há mais de 60 s.
+          description: Verifique o worker, o destino de publicação e as retentativas da outbox.
+          __dashboardUid__: cotaflow-operacional
+          __panelId__: "10"
+        labels:
+          service: cotaflow-api
+          severity: warning

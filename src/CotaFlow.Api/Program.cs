@@ -147,6 +147,8 @@ switch (provider)
             return new NpgsqlDataSourceBuilder(connectionString) { Name = "cotaflow-postgres" }.Build();
         });
         builder.Services.AddSingleton<PostgresProposalRepository>();
+        if (string.Equals(builder.Configuration["Telemetry:Exporter"]?.Trim(), "otlp", StringComparison.OrdinalIgnoreCase))
+            builder.Services.AddHostedService<OutboxBacklogSampler>();
         builder.Services.AddSingleton<IProposalRepository>(sp => new ObservedProposalRepository(
             sp.GetRequiredService<PostgresProposalRepository>(), "postgres",
             sp.GetRequiredService<ILogger<ObservedProposalRepository>>()));

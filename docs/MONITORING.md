@@ -46,3 +46,31 @@ Você também pode usar essas variáveis nos terminais da API e do catálogo ant
 Para investigar o timeout, copie o **Trace ID do HTTP 504** impresso pelo Playwright. No Grafana, abra **Explore**, selecione **CotaFlow Tempo**, escolha a consulta por Trace ID e cole o valor. O trace permite comparar a requisição da API com as tentativas no catálogo. Os logs JSON da aplicação também incluem esse identificador.
 
 O stack é local e expõe portas apenas em loopback. Use `docker compose -f observability/monitoring.compose.yaml down` para encerrar os containers e preservar os volumes de métricas e traces.
+
+## SLOs e alertas operacionais
+
+O painel **CotaFlow · Operação** mostra os SLOs de laboratório em uma janela móvel de 24 h. Para HTTP, o denominador inclui respostas 2xx, 3xx e 5xx das rotas `/api/v1/`. Sondas de saúde, rotas sem correspondência, cancelamentos e respostas 4xx ficam fora dessa população.
+
+| Sinal | SLO em 24 h | Condição do alerta |
+| --- | --- | --- |
+| Latência HTTP | Pelo menos 99% das respostas em até 500 ms | Mais de 5% acima de 500 ms nos últimos 2 min |
+| Erros HTTP | Pelo menos 99,9% das respostas sem HTTP 5xx | Mais de 5% de respostas HTTP 5xx nos últimos 2 min |
+| Outbox | Em pelo menos 99% das amostras válidas, o evento ativo mais antigo aguarda publicação por no máximo 60 s | O evento pendente mais antigo aguarda há mais de 60 s |
+
+O Grafana avalia as três regras a cada 10 s e exige que a condição dure 30 s para disparar. Os alertas HTTP exigem uma estimativa de pelo menos 10 requisições elegíveis nos últimos 2 min e voltam ao normal se o tráfego ficar abaixo desse mínimo. No painel, a janela de 24 h representa os dados disponíveis no Prometheus. Um stack novo ainda não tem 24 h de observações. [Funções de consulta do Prometheus](https://prometheus.io/docs/prometheus/latest/querying/functions/)
+
+Com PostgreSQL e `Telemetry__Exporter=otlp`, a API mede a idade e o número de eventos ativos a cada 5 s, independentemente do worker. A medida inclui retentativas agendadas, exclui eventos terminais e cobre a etapa de publicação da outbox. Amostras com 30 s ou mais são descartadas e a falta de amostras recentes aparece como **No Data** na regra da outbox. Uma coleta válida sem eventos pendentes retorna zero.
+
+Em **Alerting → Alert rules → CotaFlow**, consulte o estado das regras provisionadas. Em uma pilha já iniciada, rode `docker compose -f observability/monitoring.compose.yaml up -d` para aplicar o volume das regras e `docker compose -f observability/monitoring.compose.yaml restart grafana prometheus` para recarregar os arquivos. [Provisionamento de alertas por arquivo no Grafana](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/)
+
+### Ensaiar disparo e recuperação
+
+Com Python 3.10+, .NET 10 e Docker Compose, execute na raiz do repositório.
+
+```powershell
+python -B scripts/test-slo-alerts.py
+```
+
+O ensaio inicia uma pilha descartável com credenciais geradas e portas locais `16483` (API), `16300` (Grafana), `16909` (Prometheus), `16317` e `16318` (OTLP). Ele provoca HTTP 504 com o catálogo simulado e adia a publicação de um evento exclusivamente no PostgreSQL isolado. Depois libera a publicação, confirma o consumo e envia tráfego saudável até os três alertas voltarem ao normal. O relatório `.local/cotaflow-slo-*.json` registra estados do Grafana e valores consultados no Prometheus. A validação verifica o estado no Grafana. A entrega de notificações depende da configuração de um ponto de contato.
+
+Na execução local de 18/12/2026, os três alertas passaram de `inactive` para `firing` e voltaram a `inactive` com `health: ok`. Com 37 respostas HTTP 504 induzidas, a proporção de respostas acima de 500 ms e a de erros 5xx atingiram 64,82% na amostra registrada em `firing`. Na recuperação, ambas estavam em 3,72%. O evento mais antigo foi observado com 101,40 s de espera durante o alerta. Após a publicação e o consumo, sua idade retornou a zero. Evidência local em `.local/cotaflow-slo-1b4f854cf4b8.json`.
