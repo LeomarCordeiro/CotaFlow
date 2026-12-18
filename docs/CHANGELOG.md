@@ -2,10 +2,11 @@
 
 ## Em desenvolvimento
 
-- O workflow **CotaFlow Operational Rehearsals** executa a carga mista e a restauração PostgreSQL em jobs separados e publica os relatórios JSON como artefatos. Para executar, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**, selecione `main` e confirme. Os relatórios ficam em **Artifacts** na nova execução. [Comando equivalente pela CLI](../README.md#executar-os-ensaios-manualmente)
+- O workflow **CotaFlow Operational Rehearsals** executa a carga mista, a restauração PostgreSQL e o ensaio de alertas do Grafana em jobs separados. Para executar, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**, selecione `main` e confirme. Na nova execução, confira **Grafana alerts** e baixe `cotaflow-slo-attempt-<n>` em **Artifacts**. [Comando equivalente pela CLI](../README.md#executar-os-ensaios-manualmente)
+- O job **Grafana alerts** induziu 37 respostas HTTP 504. Os alertas de latência, erros HTTP 5xx e acúmulo da outbox dispararam e voltaram ao estado normal com `health: ok`. As taxas acima de 500 ms e de 5xx caíram de 62,62% para 2,44%, e a idade do evento pendente mais antigo caiu de 103,90 s para zero após a drenagem. [Execução aprovada nos três jobs](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50296289817) · [Artefato JSON do Grafana](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50296289817/artifacts/17224959574)
 - A carga mista completou 3.061 requisições a 882,67 req/s, com zero erros HTTP. Foram reconciliadas 120 propostas, 120 anexos no LocalStack e 360 entregas consumidas da outbox. [Artefato da carga mista](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17221971500)
 - O ensaio PostgreSQL restaurou seis propostas, 18 registros de auditoria e 18 eventos da outbox sem divergências. A restauração levou 0,28 s e a validação após a troca de banco foi concluída em 5,09 s. O worker consumiu um novo evento no banco restaurado. [Artefato da restauração](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17220808805)
-- Os dois jobs passaram em runners Ubuntu com Docker Compose e dados sintéticos em 18/12/2026. [Execução no GitHub Actions](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906)
+- A carga mista e a restauração PostgreSQL passaram na primeira execução manual em 18/12/2026, em runners Ubuntu com Docker Compose e dados sintéticos. [Primeira execução no GitHub Actions](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906)
 
 ## 1.9.0
 
