@@ -99,9 +99,21 @@ As medições são de laboratório com dados sintéticos. Os testes Terraform us
 
 ## Roteiro de demonstração
 
-1. Abra a aplicação local e mostre a criação e o envio de uma proposta como Operator. [Como executar](RELEASE-1.0.md#execução-local)
-2. Entre como Reviewer e registre a decisão. Como Auditor, mostre as três entradas do histórico e as respectivas versões.
-3. Abra a execução de carga, restauração e alertas. Mostre no JSON do webhook o `firing` e o `resolved` do mesmo alerta. [Execução manual](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798) · [Artefato do webhook](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798/artifacts/17228657163)
+**Duração: 3 minutos.** As propostas foram preparadas na pilha local. [Abrir o frontend](http://127.0.0.1:5173) · [Como executar](RELEASE-1.0.md#execução-local)
+
+| Proposta | Estado inicial | Uso na demonstração |
+| --- | --- | --- |
+| `PORTFOLIO-01` | Aprovada | Histórico pronto para consultar |
+| `PORTFOLIO-02` | Rejeitada | Exemplo de rejeição com motivo |
+| `PORTFOLIO-03` | Em análise | Reserva para demonstrar uma decisão |
+| `PORTFOLIO-04` | Rascunho | Fluxo ao vivo, do envio à auditoria |
+
+1. **Operator · 45 s.** Abra `PORTFOLIO-04`, envie para análise e mostre a mudança de situação. O Operator prepara e envia a proposta.
+2. **Reviewer · 45 s.** Troque de conta e aprove `PORTFOLIO-04`. Se quiser mostrar o outro desfecho, abra `PORTFOLIO-02` e mostre o motivo da rejeição.
+3. **Auditor · 45 s.** Abra `PORTFOLIO-04` e mostre os eventos de criação, envio e aprovação. Destaque o responsável, o papel e a versão de cada evento. Use `PORTFOLIO-01` se precisar de um histórico já pronto.
+4. **Grafana · 45 s.** Vá em **Explore → CotaFlow Tempo**, selecione a busca por **Trace ID** e cole `d053e09fad3a12ee4eddcd3937a4463c`. Mostre o span da API e sua duração. O trace foi gerado por uma consulta autenticada a `PORTFOLIO-04` durante a preparação da demonstração e fica disponível enquanto estiver na retenção local do Tempo. [Abrir o Grafana Explore](http://127.0.0.1:13000/explore)
+
+> A API controla quem pode agir, o PostgreSQL grava a alteração junto com a auditoria e o Grafana permite investigar a execução de uma requisição real.
 
 ## Links do GitHub
 
