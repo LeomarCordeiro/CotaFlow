@@ -1,0 +1,11 @@
+services:
+  localstack:
+    image: localstack/localstack:4.14.0
+    environment:
+      SERVICES: s3
+      DISABLE_EVENTS: "1"
+    healthcheck:
+      test: ["CMD", "awslocal", "s3api", "list-buckets"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

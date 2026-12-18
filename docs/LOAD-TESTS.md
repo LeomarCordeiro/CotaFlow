@@ -1,5 +1,7 @@
 # Laboratório de carga e resiliência
 
+A [carga mista concorrente](MIXED-LOAD.md) mede também gravações, anexos e processamento da outbox. Este laboratório mede o perfil de consulta com e sem Redis.
+
 Execute na raiz com Docker Desktop, Node.js 24 ou posterior, .NET SDK 10 e PowerShell 7. O script cria um projeto Compose descartável, prepara as contas localmente, semeia o PostgreSQL e escreve um relatório JSON em `.local/cotaflow-load-*.json`. A API fica em loopback e os contêineres e volumes do teste são removidos ao final.
 
 ```powershell

@@ -1,0 +1,4 @@
+services:
+  api:
+    environment:
+      ConnectionStrings__CotaFlow: "Host=postgres;Database=${COTAFLOW_RECOVERY_DATABASE:-cotaflow_dev};Username=cotaflow;Password=${COTAFLOW_DB_PASSWORD:?Configure COTAFLOW_DB_PASSWORD}"

@@ -36,6 +36,10 @@ A interface apresentará as ações permitidas para cada papel. Operator poderá
 
 O app Flutter em `mobile/` oferece ações por papel, além de filtros, paginação e detalhes. A [simulação operacional local](SIMULATION.md) usa Python para reproduzir uma carteira sintética e verificar recuperação e consistência após falha de consumo.
 
+O [cenário de carga mista](MIXED-LOAD.md) mede consultas, gravações, anexos e processamento da outbox na mesma janela de execução.
+
+O [ensaio de restauração PostgreSQL](RECOVERY.md) verifica a integridade do backup e a retomada da API e do worker em um banco recuperado.
+
 ## Aderência à vaga
 
 - C#/.NET e POO/SOLID: regras de domínio encapsuladas, contratos de portas, DI e testes.

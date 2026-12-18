@@ -27,7 +27,7 @@ O endpoint de login do laboratório responde 404 nesse perfil. O React e o Flutt
 ## Lista de verificação operacional
 
 1. Configure o provedor de identidade com MFA, política de sessão adequada e atribuição de papéis revisada. Valide emissão, expiração e rotação de chaves com o provedor escolhido. A API depende da validade do token e das chaves do provedor. Trate revogação imediata como requisito separado.
-2. Guarde as credenciais PostgreSQL em um gerenciador de segredos. Use contas separadas de aplicação e migração. Execute migrações antes de liberar o tráfego e teste restauração de backup em banco isolado. Registre o RPO e o RTO acordados.
+2. Guarde as credenciais PostgreSQL em um gerenciador de segredos. Use contas separadas de aplicação e migração. Execute migrações antes de liberar o tráfego e teste restauração de backup em banco isolado. Registre o RPO e o RTO acordados. [Ensaio local de restauração PostgreSQL](RECOVERY.md)
 3. Se usar S3 ou SNS/SQS, conceda somente as permissões necessárias à identidade de execução. O perfil exige endpoints de serviço padrão. Valide políticas de bucket, fila e DLQ antes de habilitar esses recursos. LocalStack continua disponível no laboratório.
 4. Configure limites de tráfego no proxy e alertas para taxa de 401/403, latência, 5xx, falhas de dependências e backlog da outbox. Restringa o acesso à telemetria. Cruze incidentes com o `X-Trace-Id` e com a auditoria. Evite gravação de credenciais em logs, dumps e comandos.
 5. Em um incidente, interrompa a emissão das credenciais comprometidas, gire os segredos e as chaves afetadas e limite o acesso aos logs que contêm dados sensíveis. Antes de reabrir o tráfego, confirme readiness e valide uma consulta autenticada e uma operação negada por papel.

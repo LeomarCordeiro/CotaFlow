@@ -10,6 +10,7 @@ TestResults/
 .env.*
 
 .local/
+__pycache__/
 
 *.secrets.json
 *.local.http
