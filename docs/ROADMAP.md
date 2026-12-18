@@ -34,7 +34,7 @@ O frontend em `frontend/` e a API em `src/` serão aplicações independentes de
 
 A interface apresentará as ações permitidas para cada papel. Operator poderá criar e enviar propostas, Reviewer poderá aprovar ou rejeitar, e Auditor poderá consultar o histórico. A API validará as permissões em cada operação.
 
-O app Flutter em `mobile/` usa a API em modo de consulta. O script Python para dados sintéticos segue como extensão opcional.
+O app Flutter em `mobile/` oferece ações por papel, além de filtros, paginação e detalhes. A [simulação operacional local](SIMULATION.md) usa Python para reproduzir uma carteira sintética e verificar recuperação e consistência após falha de consumo.
 
 ## Aderência à vaga
 
