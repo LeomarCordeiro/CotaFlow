@@ -1,5 +1,12 @@
 # Changelog
 
+## Em desenvolvimento
+
+- O workflow **CotaFlow Operational Rehearsals** executa a carga mista e a restauração PostgreSQL em jobs separados e publica os relatórios JSON como artefatos. Para executar, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**, selecione `main` e confirme. Os relatórios ficam em **Artifacts** na nova execução. [Comando equivalente pela CLI](../README.md#executar-os-ensaios-manualmente)
+- A carga mista completou 3.061 requisições a 882,67 req/s, com zero erros HTTP. Foram reconciliadas 120 propostas, 120 anexos no LocalStack e 360 entregas consumidas da outbox. [Artefato da carga mista](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17221971500)
+- O ensaio PostgreSQL restaurou seis propostas, 18 registros de auditoria e 18 eventos da outbox sem divergências. A restauração levou 0,28 s e a validação após a troca de banco foi concluída em 5,09 s. O worker consumiu um novo evento no banco restaurado. [Artefato da restauração](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17220808805)
+- Os dois jobs passaram em runners Ubuntu com Docker Compose e dados sintéticos em 18/12/2026. [Execução no GitHub Actions](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906)
+
 ## 1.9.0
 
 - React e Flutter com login OIDC via Authorization Code e PKCE S256. O React recebe o redirecionamento da SPA, o Flutter Web usa a janela do provedor e o Android usa o navegador do sistema.

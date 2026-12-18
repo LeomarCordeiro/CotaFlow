@@ -2,6 +2,27 @@
 
 Projeto de portfólio C# 14/.NET 10, workflow fictício de propostas de consórcio. Somente dados sintéticos. Não é um sistema financeiro, cálculo de crédito nem implementação regulatória.
 
+## Ensaios operacionais no GitHub Actions
+
+A [execução manual de 18/12/2026](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906) aprovou os dois ensaios em runners Ubuntu separados, com Docker Compose e dados sintéticos.
+
+| Ensaio | Resultado no GitHub Actions | Artefato JSON |
+|---|---|---|
+| [Carga mista](docs/MIXED-LOAD.md) | 3.061 requisições em 3,468 s, com 882,67 req/s e zero erros HTTP. A reconciliação confirmou 120 propostas, 120 anexos no LocalStack e 360 eventos consumidos. | [cotaflow-mixed-attempt-1](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17221971500) |
+| [Restauração PostgreSQL](docs/RECOVERY.md) | 6 propostas restauradas sem divergências, com 18 registros de auditoria e 18 eventos da outbox. A restauração levou 0,28 s e a troca de banco com validação da API levou 5,09 s. O worker consumiu um novo evento após a troca. | [cotaflow-recovery-attempt-1](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17220808805) |
+
+### Executar os ensaios manualmente
+
+Em **Actions**, abra **CotaFlow Operational Rehearsals**, clique em **Run workflow**, selecione `main` e confirme. [Abrir o workflow](https://github.com/LeomarCordeiro/CotaFlow/actions/workflows/operational-rehearsals.yml)
+
+O comando abaixo faz o mesmo pela CLI do GitHub.
+
+```powershell
+gh workflow run operational-rehearsals.yml --repo LeomarCordeiro/CotaFlow --ref main
+```
+
+Na página da nova execução, use **Artifacts** para baixar `cotaflow-mixed-attempt-<n>` e `cotaflow-recovery-attempt-<n>`. Cada pacote contém o relatório JSON do job. O dump PostgreSQL fica no runner descartável, e o ensaio de anexos usa LocalStack.
+
 ## Novidades da v1.9.0
 
 - Login OIDC com Authorization Code e PKCE no React e no Flutter Android e Web.
