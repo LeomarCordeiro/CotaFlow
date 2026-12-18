@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>CotaFlow | Apresentação de portfólio</title>
+  <style>
+    :root { font: 16px/1.5 system-ui, sans-serif; color: #eef4ff; background: #0a1120; --ink: #eef4ff; --muted: #b4c2d8; --accent: #7ff0d1; --line: #344761; --surface: #14233a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { line-height: 1.04; letter-spacing: -.055em; text-wrap: balance; }
+    h1 { font-size: clamp(3.5rem, 9vw, 8rem); }
+    h2 { font-size: clamp(2rem, 5vw, 4.5rem); }
+    h3 { font-size: 1.1rem; line-height: 1.25; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    a:hover, button:hover { color: #fff; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+    .bar, .controls, .stage { width: min(100% - 2rem, 76rem); margin-inline: auto; }
+    .bar, .controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
+    .bar { border-bottom: 1px solid var(--line); }
+    .bar strong { letter-spacing: .03em; }
+    .stage { flex: 1; display: grid; align-items: center; }
+    .slide { padding: clamp(2rem, 5vw, 4.4rem) clamp(.2rem, 2vw, 2rem); }
+    .slide + .slide { border-top: 1px solid var(--line); }
+    .deck .slide { border-top: 0; }
+    .slide[hidden], [hidden] { display: none; }
+    .lead { max-width: 52ch; font-size: clamp(1.05rem, 2vw, 1.38rem); color: var(--muted); margin-top: 1.1rem; }
+    .cover { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(1.8rem, 5vw, 5rem); align-items: center; }
+    .cover h1 { color: var(--accent); }
+    .cover h2 { font-size: clamp(1.55rem, 3vw, 2.45rem); max-width: 24ch; margin-top: .9rem; }
+    .flow { margin: 0; padding: 1.3rem; display: grid; gap: .7rem; list-style: none; border: 1px solid var(--line); border-radius: 1.25rem; background: linear-gradient(155deg,#1b3250,#111e31 75%); }
+    .flow li { padding: .9rem 1rem; border-radius: .6rem; background: #0e192b; border-inline-start: .23rem solid var(--accent); }
+    .flow strong { display: block; }
+    .flow span, .card p, .note, .help { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .9rem; margin-top: 1.7rem; }
+    .card { padding: 1.15rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); }
+    .card p, .card a { margin-top: .55rem; }
+    .card a { display: inline-block; }
+    .architecture { display: grid; gap: .75rem; margin-top: 1.6rem; }
+    .layer { display: grid; grid-template-columns: minmax(7rem, .65fr) minmax(0, 2.35fr); gap: .6rem 1.2rem; border: 1px solid var(--line); border-radius: .65rem; padding: .8rem 1rem; background: var(--surface); }
+    .layer strong { color: var(--accent); }
+    .note { margin-top: 1.25rem; }
+    .links { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.25rem; }
+    .link-button, button { padding: .62rem .9rem; border-radius: .55rem; border: 1px solid var(--line); background: var(--surface); font: inherit; color: var(--ink); text-decoration: none; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    .primary { background: var(--accent); color: #09241e; border-color: var(--accent); font-weight: 700; }
+    .primary:hover { background: #a3ffe9; color: #09241e; }
+    .metric { display: block; color: var(--accent); font-size: clamp(1.9rem, 4vw, 3.3rem); line-height: 1.1; font-weight: 750; }
+    .metric + h3 { margin-top: .62rem; }
+    .steps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .9rem; list-style: none; padding: 0; margin: 1.5rem 0 0; }
+    code { color: var(--accent); overflow-wrap: anywhere; }
+    .controls { border-top: 1px solid var(--line); }
+    .buttons { display: flex; gap: .55rem; }
+    .counter { display: block; font-variant-numeric: tabular-nums; }
+    .help { font-size: .85rem; }
+    @media (max-width: 740px) { .cover, .grid { grid-template-columns: 1fr; } .cover .flow { max-width: 38rem; } }
+    @media (max-width: 480px) { .steps, .layer { grid-template-columns: 1fr; } .help { display: none; } }
+    @media print {
+      :root { color-scheme: light; --ink: #161f2e; --muted: #36435a; --accent: #145848; --line: #aeb9c8; --surface: #f2f5f8; color: var(--ink); background: white; }
+      .bar, .controls { display: none; } .stage { display: block; width: 100%; }
+      .slide[hidden], .slide { display: block; break-after: page; padding: 1rem; }
+      .slide:last-child { break-after: auto; }
+      .flow, .flow li { background: var(--surface); }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar"><strong>CotaFlow</strong><a href="https://github.com/LeomarCordeiro/CotaFlow" target="_blank" rel="noopener">Repositório no GitHub ↗</a></header>
+  <main class="stage">
+    <section class="slide" id="visao" aria-labelledby="titulo-visao">
+      <div class="cover">
+        <div>
+          <h1 id="titulo-visao">CotaFlow</h1>
+          <h2>Da proposta à decisão auditada</h2>
+          <p class="lead">Um sistema full stack de portfólio que simula a gestão de propostas de consórcio, com interface React, app Flutter e API em C# e .NET 10.</p>
+          <div class="links"><a class="link-button primary" href="http://127.0.0.1:5173" target="_blank" rel="noopener">Abrir demonstração local ↗</a><a class="link-button" href="https://github.com/LeomarCordeiro/CotaFlow/blob/main/docs/PORTFOLIO.md" target="_blank" rel="noopener">Ver portfólio ↗</a></div>
+        </div>
+        <ol class="flow" aria-label="Fluxo simplificado de uma proposta">
+          <li><strong>Operator</strong><span>Cadastra e envia para análise</span></li>
+          <li><strong>Reviewer</strong><span>Aprova ou rejeita com motivo</span></li>
+          <li><strong>Auditor</strong><span>Consulta o histórico e as versões</span></li>
+        </ol>
+      </div>
+    </section>
+    <section class="slide" id="arquitetura" aria-labelledby="titulo-arquitetura">
+      <h2 id="titulo-arquitetura" tabindex="-1">Arquitetura hexagonal</h2>
+      <p class="lead">React e Flutter consomem a mesma API. O backend aplica a autorização e concentra as regras de negócio.</p>
+      <div class="architecture">
+        <div class="layer"><strong>Clientes</strong><span>React, Vite e TypeScript na web · Flutter no Android e na web</span></div>
+        <div class="layer"><strong>Entrada</strong><span>ASP.NET Core e API REST · JWT de laboratório · OIDC com PKCE nos clientes</span></div>
+        <div class="layer"><strong>Núcleo</strong><span><code>ProposalService</code> coordena os casos de uso. <code>Proposal</code> define as transições.</span></div>
+        <div class="layer"><strong>Saída</strong><span><code>IProposalRepository</code> conecta a aplicação ao adaptador PostgreSQL. Outras portas integram catálogo e mensageria.</span></div>
+      </div>
+      <p class="note">A proposta, a auditoria, a resposta idempotente e o evento da outbox são gravados na mesma transação.</p>
+    </section>
+    <section class="slide" id="capacidades" aria-labelledby="titulo-capacidades">
+      <h2 id="titulo-capacidades" tabindex="-1">Capacidades do sistema</h2>
+      <div class="grid">
+        <article class="card"><h3>Gestão por papel</h3><p>Cadastro, listagem paginada, envio à análise, decisão e histórico de auditoria.</p></article>
+        <article class="card"><h3>Eventos assíncronos</h3><p>Transactional Outbox, worker com retentativas e inbox para deduplicação. Transporte PostgreSQL ou SNS/SQS.</p></article>
+        <article class="card"><h3>Anexos e cache</h3><p>PDFs com controle de acesso em S3 e cache opcional Redis com invalidação nas alterações.</p></article>
+        <article class="card"><h3>Identidade</h3><p>Login de laboratório e perfil com HTTPS e OIDC. A API aplica as permissões a cada operação.</p></article>
+        <article class="card"><h3>Observabilidade</h3><p>OpenTelemetry, Prometheus, Tempo, Grafana e alertas para latência, erros 5xx e acúmulo da outbox.</p></article>
+        <article class="card"><h3>Entrega reproduzível</h3><p>Docker Compose, GitHub Actions e imagens no GHCR. Terraform validado com provedor simulado.</p></article>
+      </div>
+      <p class="note">Os testes de S3 e SNS/SQS usaram LocalStack. Nenhum recurso foi provisionado na AWS.</p>
+    </section>
+    <section class="slide" id="evidencias" aria-labelledby="titulo-evidencias">
+      <h2 id="titulo-evidencias" tabindex="-1">Resultados verificados</h2>
+      <p class="lead">Os ensaios do GitHub Actions usaram dados sintéticos em ambientes descartáveis.</p>
+      <div class="grid">
+        <article class="card"><strong class="metric">3.061</strong><h3>Requisições em carga mista</h3><p>882,67 req/s, zero erros HTTP e 360 eventos consumidos.</p><a href="https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17221971500" target="_blank" rel="noopener">Relatório de carga ↗</a></article>
+        <article class="card"><strong class="metric">0,28 s</strong><h3>Restauração PostgreSQL</h3><p>Seis propostas recuperadas sem divergências. O worker retomou o consumo.</p><a href="https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17220808805" target="_blank" rel="noopener">Relatório de restauração ↗</a></article>
+        <article class="card"><strong class="metric">6</strong><h3>Notificações no webhook</h3><p>Um disparo e uma recuperação para cada um dos três alertas.</p><a href="https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798/artifacts/17228657163" target="_blank" rel="noopener">Relatório do Grafana ↗</a></article>
+      </div>
+      <p class="note">Também foram validados os fluxos com Playwright, o login OIDC no Android e a execução da release com imagens fixadas por digest. <a href="https://github.com/LeomarCordeiro/CotaFlow/actions" target="_blank" rel="noopener">GitHub Actions</a> · <a href="https://github.com/LeomarCordeiro/CotaFlow/releases/tag/v1.0.0" target="_blank" rel="noopener">Release v1.0.0</a></p>
+    </section>
+    <section class="slide" id="demonstracao" aria-labelledby="titulo-demonstracao">
+      <h2 id="titulo-demonstracao" tabindex="-1">Demonstração em três minutos</h2>
+      <ol class="steps">
+        <li class="card"><h3>Operator · 45 s</h3><p>Abra <code>PORTFOLIO-04</code> em rascunho e envie para análise.</p></li>
+        <li class="card"><h3>Reviewer · 45 s</h3><p>Aprove <code>PORTFOLIO-04</code>. Use <code>PORTFOLIO-02</code> para mostrar uma rejeição com motivo ou <code>PORTFOLIO-03</code> para uma decisão ao vivo.</p></li>
+        <li class="card"><h3>Auditor · 45 s</h3><p>Mostre criação, envio e aprovação no histórico. <code>PORTFOLIO-01</code> já tem a trilha completa.</p></li>
+        <li class="card"><h3>Grafana · 45 s</h3><p>Abra Explore, selecione CotaFlow Tempo e mostre os spans da consulta autenticada a <code>PORTFOLIO-04</code>.</p></li>
+      </ol>
+      <p class="note">Trace ID <code>d053e09fad3a12ee4eddcd3937a4463c</code>. Sua disponibilidade depende da retenção do Tempo local.</p>
+      <div class="links"><a class="link-button primary" href="http://127.0.0.1:5173" target="_blank" rel="noopener">Frontend local ↗</a><a class="link-button" href="http://127.0.0.1:13000/explore?schemaVersion=1&amp;orgId=1&amp;panes=%7B%22tempo%22%3A%7B%22datasource%22%3A%22cotaflow-tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceId%22%2C%22query%22%3A%22d053e09fad3a12ee4eddcd3937a4463c%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22cotaflow-tempo%22%7D%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-24h%22%2C%22to%22%3A%22now%22%7D%7D%7D" target="_blank" rel="noopener">Trace no Grafana ↗</a><a class="link-button" href="http://127.0.0.1:13000/d/cotaflow-operacional" target="_blank" rel="noopener">Painel operacional ↗</a></div>
+    </section>
+  </main>
+  <footer class="controls" hidden aria-label="Navegação da apresentação">
+    <div><output class="counter" aria-live="polite"></output><span class="help">Use ← e → para navegar</span></div>
+    <div class="buttons"><button type="button" id="prev">Anterior</button><button class="primary" type="button" id="next">Próximo</button></div>
+  </footer>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const controls = document.querySelector('.controls');
+    const previous = document.querySelector('#prev');
+    const next = document.querySelector('#next');
+    const counter = document.querySelector('.counter');
+    let index = 0;
+
+    function showSlide(target, focusHeading = false) {
+      index = Math.max(0, Math.min(slides.length - 1, target));
+      slides.forEach((slide, position) => { slide.hidden = position !== index; });
+      counter.textContent = `${index + 1} / ${slides.length}`;
+      previous.disabled = index === 0;
+      next.disabled = index === slides.length - 1;
+      if (focusHeading) {
+        const heading = slides[index].querySelector('h1, h2');
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+      window.scrollTo(0, 0);
+    }
+
+    document.body.classList.add('deck');
+    controls.hidden = false;
+    showSlide(0);
+    previous.addEventListener('click', () => showSlide(index - 1, true));
+    next.addEventListener('click', () => showSlide(index + 1, true));
+    document.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        showSlide(index + (event.key === 'ArrowRight' ? 1 : -1), true);
+      }
+    });
+  </script>
+</body>
+</html>
