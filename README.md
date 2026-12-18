@@ -11,6 +11,7 @@ A primeira execução manual aprovou a carga mista e a restauração PostgreSQL.
 | [Carga mista](docs/MIXED-LOAD.md) | 3.061 requisições em 3,468 s, com 882,67 req/s e zero erros HTTP. A reconciliação confirmou 120 propostas, 120 anexos no LocalStack e 360 eventos consumidos. | [cotaflow-mixed-attempt-1](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17221971500) |
 | [Restauração PostgreSQL](docs/RECOVERY.md) | 6 propostas restauradas sem divergências, com 18 registros de auditoria e 18 eventos da outbox. A restauração levou 0,28 s e a troca de banco com validação da API levou 5,09 s. O worker consumiu um novo evento após a troca. | [cotaflow-recovery-attempt-1](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50286671906/artifacts/17220808805) |
 | [Alertas do Grafana](docs/MONITORING.md#ensaiar-disparo-e-recuperação) | Os três alertas dispararam e voltaram ao estado normal. Com 37 respostas HTTP 504 induzidas, 62,62% das respostas na janela avaliada excederam 500 ms e 62,62% retornaram 5xx. Na recuperação, ambas as taxas caíram para 2,44%. A idade do evento mais antigo na outbox caiu de 103,90 s para zero após a drenagem. | [cotaflow-slo-attempt-1](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50296289817/artifacts/17224959574) |
+| [Webhook local do Grafana](docs/MONITORING.md#receber-notificações-no-webhook-local) | Seis notificações recebidas. Os alertas de latência HTTP, erros 5xx e acúmulo da outbox entregaram, cada um, um `firing` e um `resolved` com o mesmo `fingerprint`. Os três jobs passaram na [execução manual](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798). | [JSON com as seis notificações](https://github.com/LeomarCordeiro/CotaFlow/actions/runs/50301588798/artifacts/17228657163) |
 
 ### Executar os ensaios manualmente
 
@@ -22,7 +23,7 @@ O comando abaixo faz o mesmo pela CLI do GitHub.
 gh workflow run operational-rehearsals.yml --repo LeomarCordeiro/CotaFlow --ref main
 ```
 
-Na página da execução, confira o job **Grafana alerts** e baixe `cotaflow-slo-attempt-<n>` em **Artifacts**. Os demais relatórios ficam em `cotaflow-mixed-attempt-<n>` e `cotaflow-recovery-attempt-<n>`. O dump PostgreSQL fica no runner descartável, e o ensaio de anexos usa LocalStack.
+Na página da execução, confira o job **Grafana alerts** e baixe `cotaflow-slo-attempt-<n>` em **Artifacts**. O campo `webhook` do JSON registra as notificações, os identificadores e os horários de recebimento em UTC. Os demais relatórios ficam em `cotaflow-mixed-attempt-<n>` e `cotaflow-recovery-attempt-<n>`. O dump PostgreSQL fica no runner descartável, e o ensaio de anexos usa LocalStack.
 
 ## Novidades da v1.9.0
 
