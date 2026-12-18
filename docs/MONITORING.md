@@ -71,6 +71,8 @@ Com Python 3.10+, .NET 10 e Docker Compose, execute na raiz do repositório.
 python -B scripts/test-slo-alerts.py
 ```
 
+Para executar no GitHub, abra **Actions → CotaFlow Operational Rehearsals → Run workflow**. O job **Grafana alerts** roda em um runner separado. Em **Artifacts**, baixe `cotaflow-slo-attempt-<n>` para obter o relatório JSON com os estados inicial, de disparo e de recuperação. [Abrir o workflow manual](https://github.com/LeomarCordeiro/CotaFlow/actions/workflows/operational-rehearsals.yml)
+
 O ensaio inicia uma pilha descartável com credenciais geradas e portas locais `16483` (API), `16300` (Grafana), `16909` (Prometheus), `16317` e `16318` (OTLP). Ele provoca HTTP 504 com o catálogo simulado e adia a publicação de um evento exclusivamente no PostgreSQL isolado. Depois libera a publicação, confirma o consumo e envia tráfego saudável até os três alertas voltarem ao normal. O relatório `.local/cotaflow-slo-*.json` registra estados do Grafana e valores consultados no Prometheus. A validação verifica o estado no Grafana. A entrega de notificações depende da configuração de um ponto de contato.
 
 Na execução local de 18/12/2026, os três alertas passaram de `inactive` para `firing` e voltaram a `inactive` com `health: ok`. Com 37 respostas HTTP 504 induzidas, a proporção de respostas acima de 500 ms e a de erros 5xx atingiram 64,82% na amostra registrada em `firing`. Na recuperação, ambas estavam em 3,72%. O evento mais antigo foi observado com 101,40 s de espera durante o alerta. Após a publicação e o consumo, sua idade retornou a zero. Evidência local em `.local/cotaflow-slo-1b4f854cf4b8.json`.

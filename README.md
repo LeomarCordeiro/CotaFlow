@@ -21,7 +21,7 @@ O comando abaixo faz o mesmo pela CLI do GitHub.
 gh workflow run operational-rehearsals.yml --repo LeomarCordeiro/CotaFlow --ref main
 ```
 
-Na página da nova execução, use **Artifacts** para baixar `cotaflow-mixed-attempt-<n>` e `cotaflow-recovery-attempt-<n>`. Cada pacote contém o relatório JSON do job. O dump PostgreSQL fica no runner descartável, e o ensaio de anexos usa LocalStack.
+O workflow também executa o [ensaio de disparo e recuperação dos alertas do Grafana](docs/MONITORING.md#ensaiar-disparo-e-recuperação). Na página da execução, use **Artifacts** para baixar `cotaflow-mixed-attempt-<n>`, `cotaflow-recovery-attempt-<n>` e `cotaflow-slo-attempt-<n>`. Cada pacote contém o relatório JSON do job. O dump PostgreSQL fica no runner descartável, e o ensaio de anexos usa LocalStack.
 
 ## Novidades da v1.9.0
 

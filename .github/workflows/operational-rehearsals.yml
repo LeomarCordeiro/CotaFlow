@@ -21,6 +21,9 @@ jobs:
           - scenario: PostgreSQL recovery
             script: scripts/restore-rehearsal.py
             report: cotaflow-recovery
+          - scenario: Grafana alerts
+            script: scripts/test-slo-alerts.py
+            report: cotaflow-slo
     steps:
       - uses: actions/checkout@v6.0.0
         with:
